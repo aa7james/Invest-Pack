@@ -286,8 +286,12 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
 
   // Compound annual growth rate over the shown window — the pace of change per
   // year, which the eye can't read off a slope. Only for level/index line charts
-  // (value + index); spreads/ratios/seasonals aren't growth series.
-  const showCagr = state.xKey === 'date' && (def.chart_type === 'value' || def.chart_type === 'index')
+  // (value + index); spreads/ratios/seasonals aren't growth series. Also skip
+  // rate/percentage series (yields, inflation, margins — unit '%'), where a CAGR
+  // of an already-annualised rate is meaningless.
+  const seriesUnits = (def.series || []).map((s) => instrumentsById.get(s.instrument_id)?.unit)
+  const allPct = seriesUnits.length > 0 && seriesUnits.every((u) => u === '%')
+  const showCagr = state.xKey === 'date' && !allPct && (def.chart_type === 'value' || def.chart_type === 'index')
   const cagr = {}
   if (showCagr) {
     for (const k of state.keys) { const c = cagrFor(data, k); if (c) cagr[k] = c }
