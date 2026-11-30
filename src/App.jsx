@@ -14,7 +14,7 @@ const POLL_MS = 3000
 const POLL_TIMEOUT_MS = 240000 // 4 min — the watcher checks every ~1 min, then the pull runs
 
 const TABS = [
-  { key: 'pack', label: 'Investment Pack' },
+  { key: 'pack', label: 'Drivers' },
   { key: 'economy', label: 'Economy' },
   { key: 'builder', label: 'Chart Builder' },
   { key: 'mycharts', label: 'My Charts' },
