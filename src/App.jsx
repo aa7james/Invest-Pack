@@ -15,9 +15,13 @@ const POLL_TIMEOUT_MS = 240000 // 4 min — the watcher checks every ~1 min, the
 
 const TABS = [
   { key: 'pack', label: 'Investment Pack' },
+  { key: 'economy', label: 'Economy' },
   { key: 'builder', label: 'Chart Builder' },
   { key: 'mycharts', label: 'My Charts' },
 ]
+
+// Categories pulled out of the Drivers pack into their own tabs.
+const ECONOMY_CAT = 'Economy'
 
 export default function App() {
   const [instruments, setInstruments] = useState([])
@@ -136,7 +140,19 @@ export default function App() {
   )
 
   const anchorISO = summary?.date_max || null
-  const packCount = charts.filter((c) => c.in_pack).length
+
+  // A chart's category: its own, else the first series' instrument category.
+  const catOf = useCallback((c) => {
+    if (c.category) return c.category
+    const s = (c.series || [])[0]
+    const inst = s && instrumentsById.get(s.instrument_id)
+    return (inst && inst.category) || 'Other'
+  }, [instrumentsById])
+
+  const inPack = charts.filter((c) => c.in_pack)
+  const economyCount = inPack.filter((c) => catOf(c) === ECONOMY_CAT).length
+  const packCount = inPack.length - economyCount
+  const tabCount = { pack: packCount, economy: economyCount }
 
   return (
     <div className="app">
@@ -162,7 +178,7 @@ export default function App() {
       <div className="tabs no-print">
         {TABS.map((t) => (
           <button key={t.key} className={`tab ${tab === t.key ? 'active' : ''}`} onClick={() => setTab(t.key)}>
-            {t.label}{t.key === 'pack' && packCount ? ` (${packCount})` : ''}
+            {t.label}{tabCount[t.key] ? ` (${tabCount[t.key]})` : ''}
           </button>
         ))}
       </div>
@@ -188,7 +204,11 @@ export default function App() {
           )}
           {tab === 'pack' && (
             <InvestmentPack charts={charts} instrumentsById={instrumentsById}
-              anchorISO={anchorISO} onChanged={reloadCharts} />
+              anchorISO={anchorISO} onChanged={reloadCharts} exclude={[ECONOMY_CAT]} />
+          )}
+          {tab === 'economy' && (
+            <InvestmentPack charts={charts} instrumentsById={instrumentsById}
+              anchorISO={anchorISO} onChanged={reloadCharts} only={ECONOMY_CAT} title="Economy" />
           )}
         </>
       )}

@@ -264,7 +264,10 @@ function PackItem({ chart, instrumentsById, anchorISO, onChanged, eager, drag, e
   )
 }
 
-export default function InvestmentPack({ charts, instrumentsById, anchorISO, onChanged }) {
+export default function InvestmentPack({
+  charts, instrumentsById, anchorISO, onChanged,
+  only = null, exclude = null, title = 'Drivers — Investment Pack',
+}) {
   const catOf = (c) => {
     if (c.category) return c.category
     const s = (c.series || [])[0]
@@ -272,9 +275,18 @@ export default function InvestmentPack({ charts, instrumentsById, anchorISO, onC
     return (inst && inst.category) || 'Other'
   }
 
+  // The pack can be split across tabs by category: `only` keeps a single
+  // category (the Economy tab), `exclude` drops some (the Drivers tab hides
+  // Economy). Default shows every in-pack chart.
   const packCharts = useMemo(
-    () => charts.filter((c) => c.in_pack).sort((a, b) => (a.pack_order - b.pack_order) || (a.id - b.id)),
-    [charts],
+    () => charts.filter((c) => {
+      if (!c.in_pack) return false
+      const cat = catOf(c)
+      if (only && cat !== only) return false
+      if (exclude && exclude.includes(cat)) return false
+      return true
+    }).sort((a, b) => (a.pack_order - b.pack_order) || (a.id - b.id)),
+    [charts, only, exclude], // eslint-disable-line react-hooks/exhaustive-deps
   )
 
   // Each manual series is editable in exactly one place: the first plain value
@@ -381,7 +393,7 @@ export default function InvestmentPack({ charts, instrumentsById, anchorISO, onC
     <div className="pack-print">
       <div className="pack-head pack-title">
         <div>
-          <h2>Drivers — Investment Pack</h2>
+          <h2>{title}</h2>
           <div className="muted">Aylett &amp; Co · {new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</div>
         </div>
         <div className="card-actions no-print">
