@@ -20,8 +20,8 @@ const TABS = [
   { key: 'mycharts', label: 'My Charts' },
 ]
 
-// Categories pulled out of the Drivers pack into their own tabs.
-const ECONOMY_CAT = 'Economy'
+// Economy sub-section categories — shown on their own Economy tab, not in Drivers.
+const ECONOMY_CATS = ['World Indicators', 'SA Indicators', 'SA Health Monitor']
 
 export default function App() {
   const [instruments, setInstruments] = useState([])
@@ -150,7 +150,7 @@ export default function App() {
   }, [instrumentsById])
 
   const inPack = charts.filter((c) => c.in_pack)
-  const economyCount = inPack.filter((c) => catOf(c) === ECONOMY_CAT).length
+  const economyCount = inPack.filter((c) => ECONOMY_CATS.includes(catOf(c))).length
   const packCount = inPack.length - economyCount
   const tabCount = { pack: packCount, economy: economyCount }
 
@@ -204,11 +204,11 @@ export default function App() {
           )}
           {tab === 'pack' && (
             <InvestmentPack charts={charts} instrumentsById={instrumentsById}
-              anchorISO={anchorISO} onChanged={reloadCharts} exclude={[ECONOMY_CAT]} />
+              anchorISO={anchorISO} onChanged={reloadCharts} exclude={ECONOMY_CATS} />
           )}
           {tab === 'economy' && (
             <InvestmentPack charts={charts} instrumentsById={instrumentsById}
-              anchorISO={anchorISO} onChanged={reloadCharts} only={ECONOMY_CAT} title="Economy" />
+              anchorISO={anchorISO} onChanged={reloadCharts} include={ECONOMY_CATS} title="Economy" />
           )}
         </>
       )}

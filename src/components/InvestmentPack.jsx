@@ -10,7 +10,8 @@ import { updateChart } from '../lib/charts'
 import { getAxis, saveAxis } from '../lib/axisPrefs'
 
 // Preferred section order; anything else falls to the end alphabetically.
-const CAT_ORDER = ['Chemicals', 'Energy', 'Metals', 'Soft Commodities', 'Chicken', 'Gaming', 'Manheim', 'Economy']
+const CAT_ORDER = ['Chemicals', 'Energy', 'Metals', 'Soft Commodities', 'Chicken', 'Gaming', 'Manheim',
+  'World Indicators', 'SA Indicators', 'SA Health Monitor']
 
 // Chart types whose x-axis is month-of-year or week-of-season rather than a real
 // date, so a "from/to date" window doesn't apply — those get Y-axis limits only.
@@ -266,7 +267,7 @@ function PackItem({ chart, instrumentsById, anchorISO, onChanged, eager, drag, e
 
 export default function InvestmentPack({
   charts, instrumentsById, anchorISO, onChanged,
-  only = null, exclude = null, title = 'Drivers — Investment Pack',
+  include = null, exclude = null, title = 'Drivers — Investment Pack',
 }) {
   const catOf = (c) => {
     if (c.category) return c.category
@@ -275,18 +276,18 @@ export default function InvestmentPack({
     return (inst && inst.category) || 'Other'
   }
 
-  // The pack can be split across tabs by category: `only` keeps a single
-  // category (the Economy tab), `exclude` drops some (the Drivers tab hides
-  // Economy). Default shows every in-pack chart.
+  // The pack can be split across tabs by category: `include` keeps only those
+  // categories (the Economy tab), `exclude` drops some (the Drivers tab hides
+  // the Economy categories). Default shows every in-pack chart.
   const packCharts = useMemo(
     () => charts.filter((c) => {
       if (!c.in_pack) return false
       const cat = catOf(c)
-      if (only && cat !== only) return false
+      if (include && !include.includes(cat)) return false
       if (exclude && exclude.includes(cat)) return false
       return true
     }).sort((a, b) => (a.pack_order - b.pack_order) || (a.id - b.id)),
-    [charts, only, exclude], // eslint-disable-line react-hooks/exhaustive-deps
+    [charts, include, exclude], // eslint-disable-line react-hooks/exhaustive-deps
   )
 
   // Each manual series is editable in exactly one place: the first plain value
