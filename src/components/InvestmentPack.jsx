@@ -5,6 +5,8 @@ import CropDataEditor from './CropDataEditor'
 import ManualMultiEditor from './ManualMultiEditor'
 import ImagePanel from './ImagePanel'
 import StackedBarPanel from './StackedBarPanel'
+import YtdBarPanel from './YtdBarPanel'
+import TablePanel from './TablePanel'
 import Lazy from './Lazy'
 import { updateChart } from '../lib/charts'
 import { getAxis, saveAxis } from '../lib/axisPrefs'
@@ -12,6 +14,11 @@ import { getAxis, saveAxis } from '../lib/axisPrefs'
 // Preferred section order; anything else falls to the end alphabetically.
 const CAT_ORDER = ['Chemicals', 'Energy', 'Metals', 'Soft Commodities', 'Chicken', 'Gaming', 'Manheim',
   'World Indicators', 'SA Indicators', 'SA Health Monitor']
+
+// Sections whose data is loaded from a workbook (not typed in the app). Their
+// instruments use source='manual' only so the loader may write them, so we hide
+// the hand-entry "Edit data" UI for these.
+const DATA_FED_CATS = new Set(['World Indicators', 'SA Indicators', 'SA Health Monitor'])
 
 // Chart types whose x-axis is month-of-year or week-of-season rather than a real
 // date, so a "from/to date" window doesn't apply — those get Y-axis limits only.
@@ -138,8 +145,11 @@ function PackItem({ chart, instrumentsById, anchorISO, onChanged, eager, drag, e
 
   // Only the chart that "owns" a manual series (its first value chart) shows the
   // editor, so a series reused by a derived view (run-rate, ratios) isn't
-  // editable in two places.
-  const manualSeries = (chart.series || [])
+  // editable in two places. Data-fed sections (Economy) use the 'manual' source
+  // only as a write channel for the workbook loader — they're not hand-entered,
+  // so they never show the manual-entry UI.
+  const dataFed = DATA_FED_CATS.has(chart.category)
+  const manualSeries = dataFed ? [] : (chart.series || [])
     .map((s) => instrumentsById.get(s.instrument_id))
     .filter((inst) => inst && inst.source === 'manual')
   const ownedManual = manualSeries.filter((inst) => editorOwner.get(inst.id) === chart.id)
@@ -199,6 +209,10 @@ function PackItem({ chart, instrumentsById, anchorISO, onChanged, eager, drag, e
       <h3>{chart.title}</h3>
       {chart.chart_type === 'image' ? (
         <ImagePanel chart={chart} onSaved={onChanged} />
+      ) : chart.chart_type === 'ytd_bar' ? (
+        <YtdBarPanel chart={chart} height={axis.height || 560} />
+      ) : chart.chart_type === 'table' ? (
+        <TablePanel chart={chart} />
       ) : chart.chart_type === 'stacked_bar' ? (
         <>
           {axisOpen && (

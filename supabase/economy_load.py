@@ -109,6 +109,72 @@ def seed(name, month_map):
     return True
 
 
+def cid(title):
+    r = api('GET', '/rest/v1/charts?select=id&title=eq.' + urllib.parse.quote(title))
+    return r[0]['id'] if r else None
+
+
+def set_image(title, obj):
+    i = cid(title)
+    if i is None:
+        print('  SKIP snapshot (chart missing): %s' % title)
+        return
+    api('PATCH', '/rest/v1/charts?id=eq.%d' % i, body={'image_data': json.dumps(obj)}, prefer='return=minimal')
+    print('  snapshot -> %s' % title)
+
+
+def load_snapshots(wb):
+    """BCOM YTD bars + Mag 7 Forward P/E + S&P 500 total-return tables, from the
+    '6.1Data Dump Single Data Points' sheet (point-in-time, stored as image_data)."""
+    ws = wb['6.1Data Dump Single Data Points']
+    g = [list(r) for r in ws.iter_rows(min_row=1, max_row=33, max_col=33, values_only=True)]
+    # "as of" date = the current (second) price column's header (row 3, col 15);
+    # col 14 is the year-start price used as the YTD base.
+    hdr = g[2][15] if len(g) > 2 else None
+    as_of = str(hdr)[:10] if hdr else '2026-11-06'
+
+    # 1) Bloomberg Commodity Index — YTD % per commodity (label col 12, ytd col 16).
+    rows = []
+    for ri in range(4, 31):
+        if ri >= len(g):
+            break
+        label, ytd = g[ri][12], g[ri][16]
+        if label and isinstance(ytd, (int, float)):
+            rows.append({'label': str(label).strip(), 'value': round(ytd * 100.0, 1)})
+    set_image('Bloomberg Commodity Index', {'asOf': as_of, 'rows': rows})
+
+    # 2) Mag 7 — Forward P/E = price / forward EPS (companies cols 1..8).
+    names = g[0][1:9]
+    price, eps1, eps2 = g[3][1:9], g[4][1:9], g[5][1:9]
+    disp = {'S&P 500 Index': 'S&P 500'}
+    pe_rows = []
+    for k, nm in enumerate(names):
+        if nm is None:
+            continue
+        p, e1, e2 = price[k], eps1[k], eps2[k]
+        r1 = round(p / e1) if (p and e1) else ''
+        r2 = round(p / e2) if (p and e2) else ''
+        pe_rows.append([disp.get(nm, nm), r1, r2])
+    set_image('Mag 7 — Forward P/E', {
+        'columns': ['Company', '1 Year Forward P/E', '2 Year Forward P/E'],
+        'rows': pe_rows, 'highlight': ['S&P 500'],
+    })
+
+    # 3) S&P 500 Total Return by Year (label col 22, values cols 25..32).
+    year_hdr = [str(g[5][c]).replace('YTD', ' YTD') for c in range(25, 33)]
+    tr_labels = {'S&P500': 'S&P 500', 'Mag 7 Only': 'Mag 7 Only', 'S&P Ex Mag 7': 'S&P 500 ex-Mag 7'}
+    tr_rows = []
+    for ri in range(6, 9):
+        lbl = g[ri][22]
+        if not lbl:
+            continue
+        vals = [round(g[ri][c] * 100) if isinstance(g[ri][c], (int, float)) else '' for c in range(25, 33)]
+        tr_rows.append([tr_labels.get(str(lbl).strip(), str(lbl).strip())] + vals)
+    set_image('S&P 500 Total Return by Year', {
+        'columns': ['Total Return Per Year'] + year_hdr, 'rows': tr_rows, 'pct': True,
+    })
+
+
 def main():
     import openpyxl
     path = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_XLSM
@@ -153,6 +219,9 @@ def main():
             d2g[ym] = (debt[ym] / 1000.0) / g * 100.0
     if d2g:
         seed('US Debt to GDP (%)', d2g)
+
+    print('\nSnapshots (BCOM YTD, Forward P/E, Total Return):')
+    load_snapshots(wb)
 
     print('\ndone - Economy World Indicators loaded')
 

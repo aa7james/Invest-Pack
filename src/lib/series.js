@@ -137,6 +137,28 @@ export async function buildIndexedSeries(series, anchorISO, range) {
   return { data, keys: base.keys }
 }
 
+// Common-base index: rebase every series to 100 at the first date on which they
+// ALL have data (e.g. S&P 500 / ex-Mag 7 / Mag 7 from Jan 2019), and start the
+// chart there — a like-for-like relative-performance comparison instead of each
+// line rebasing to its own (different) start.
+export async function buildIndexCommon(series, anchorISO, range) {
+  const base = await buildValueSeries(series, anchorISO, range)
+  const keys = base.keys
+  let startIdx = -1
+  for (let i = 0; i < base.data.length; i++) {
+    if (keys.every((k) => base.data[i][k] != null)) { startIdx = i; break }
+  }
+  if (startIdx < 0) return { data: [], keys }
+  const bases = {}
+  for (const k of keys) bases[k] = base.data[startIdx][k]
+  const data = base.data.slice(startIdx).map((row) => {
+    const r = { date: row.date }
+    for (const k of keys) r[k] = (row[k] != null && bases[k]) ? (row[k] / bases[k]) * 100 : null
+    return r
+  })
+  return { data, keys }
+}
+
 // Computed "nitrogen margin": (A - coeffB*B) on common dates, plus its expanding
 // (cumulative) average. Mirrors the Excel "Urea Price − 0.58×Ammonia" chart.
 export async function buildNitrogenSpread(a, b, anchorISO, range, coeffB = 0.58, spreadLabel = 'Spread') {
@@ -500,7 +522,33 @@ export async function buildFeedSellingYoY(poultryId, maizeId, sspId, storedFeedI
   }))
   return {
     data, keys: [FEED, SELL], xKey: 'date',
-    composed: { area: [FEED], bar: [SELL] }, percent: true,
+    composed: [{ key: FEED, kind: 'area', color: '#e0a13a' }, { key: SELL, kind: 'bar', color: '#4f8cff' }],
+    percent: true,
+  }
+}
+
+// US Corporate vs Junk bond yields: both yields as lines, with their spread
+// (junk − corporate) shaded as an area from zero on the same axis. Monthly.
+export async function buildCorpJunk(corpId, junkId) {
+  const obs = await fetchObservations([corpId, junkId].filter((x) => x != null), null)
+  const corp = new Map((obs.get(corpId) || []).map((p) => [p.date, p.value]))
+  const junk = new Map((obs.get(junkId) || []).map((p) => [p.date, p.value]))
+  const CORP = 'US Corporate Bond Yield'
+  const JUNK = 'US Junk Bond Yield'
+  const SPREAD = 'Spread'
+  const dates = Array.from(new Set([...corp.keys(), ...junk.keys()])).sort()
+  const data = dates.map((d) => {
+    const c = corp.has(d) ? corp.get(d) : null
+    const j = junk.has(d) ? junk.get(d) : null
+    return { date: d, [CORP]: c, [JUNK]: j, [SPREAD]: (c != null && j != null) ? j - c : null }
+  })
+  return {
+    data, keys: [SPREAD, CORP, JUNK], xKey: 'date',
+    composed: [
+      { key: SPREAD, kind: 'area', color: '#35c78a' },
+      { key: CORP, kind: 'line', color: '#e5674f' },
+      { key: JUNK, kind: 'line', color: '#4f8cff' },
+    ],
   }
 }
 

@@ -8,7 +8,7 @@ import {
   buildRatioSeries, buildCorrelation, buildSpongePremium, buildCornCompare, buildSeasonal,
   buildCropProgress, buildIqfRatio, buildProxyFeed, buildRolling12,
   buildOemShare, buildHireRolling, buildDailyAvg, buildPerVisitor, buildMacauYtd,
-  buildVisitorsStack, buildFeedSellingYoY,
+  buildVisitorsStack, buildFeedSellingYoY, buildCorpJunk, buildIndexCommon,
 } from '../lib/series'
 import { fmtNum } from '../lib/format'
 import { loadCPI, inflationRate } from '../lib/inflation'
@@ -144,6 +144,12 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
           const st = def.series.find((s) => s.role === 'feedstore')
           res = await buildFeedSellingYoY(po?.instrument_id, mz?.instrument_id,
             so?.instrument_id, st?.instrument_id)
+        } else if (def.chart_type === 'corp_junk') {
+          const byRole = (r, i) => (def.series.find((s) => s.role === r) || def.series[i])
+          res = await buildCorpJunk(byRole('corp', 0)?.instrument_id, byRole('junk', 1)?.instrument_id)
+        } else if (def.chart_type === 'index_common') {
+          const withKeys = keysFor(def.series, instrumentsById)
+          res = await buildIndexCommon(withKeys.map((s) => ({ key: s.key, instrumentId: s.instrument_id })), anchorISO, 'ALL')
         } else if (def.chart_type === 'seasonal') {
           res = await buildSeasonal(def.series[0].instrument_id)
         } else if (def.chart_type === 'nitrogen_spread') {
@@ -291,7 +297,8 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
   // of an already-annualised rate is meaningless.
   const seriesUnits = (def.series || []).map((s) => instrumentsById.get(s.instrument_id)?.unit)
   const allPct = seriesUnits.length > 0 && seriesUnits.every((u) => u === '%')
-  const showCagr = state.xKey === 'date' && !allPct && (def.chart_type === 'value' || def.chart_type === 'index')
+  const showCagr = state.xKey === 'date' && !allPct
+    && (def.chart_type === 'value' || def.chart_type === 'index' || def.chart_type === 'index_common')
   const cagr = {}
   if (showCagr) {
     for (const k of state.keys) { const c = cagrFor(data, k); if (c) cagr[k] = c }
@@ -363,13 +370,16 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
     yDomainOv = [yMinV != null ? yMinV : lo, yMaxV != null ? yMaxV : hi]
   }
 
-  // Composed % chart (e.g. Astral broiler feed vs selling price): one series as
-  // a filled area, the other as bars, on a single shared % axis with a zero line.
+  // Composed chart: each series drawn as an area, bar or line on one shared axis
+  // (e.g. broiler feed-area vs selling-bars in %, or corp/junk yields as lines
+  // with the spread shaded as an area). `state.composed` is [{key,kind,color}].
   if (state.composed) {
-    const { area, bar } = state.composed
-    const AREA_C = '#e0a13a'   // feed — orange
-    const BAR_C = '#4f8cff'    // selling — blue
-    const pct = (v) => (v == null || Number.isNaN(v) ? '—' : `${v >= 0 ? '' : '−'}${Math.abs(v).toFixed(1)}%`)
+    const marks = state.composed
+    const colorOf = (k) => (marks.find((m) => m.key === k)?.color) || '#4f8cff'
+    const fmt = state.percent
+      ? (v) => (v == null || Number.isNaN(v) ? '—' : `${v >= 0 ? '' : '−'}${Math.abs(v).toFixed(1)}%`)
+      : (v) => fmtNum(v)
+    const tick = state.percent ? (v) => `${Math.round(v)}%` : (v) => fmtNum(v)
     return (
       <div>
         <div style={{ width: '100%', height }}>
@@ -380,16 +390,20 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
                 tick={{ fill: '#93a0bd', fontSize: 11 }} minTickGap={50} stroke="#2a3550" />
               <YAxis tick={{ fill: '#93a0bd', fontSize: 11 }} stroke="#2a3550"
                 domain={yHasOverride ? yDomainOv : ['auto', 'auto']} allowDataOverflow={yHasOverride}
-                tickFormatter={(v) => `${Math.round(v)}%`} width={54} />
+                tickFormatter={tick} width={54} />
               <Tooltip contentStyle={{ background: '#171e2e', border: '1px solid #2a3550', borderRadius: 8, fontSize: 12 }}
-                labelStyle={{ color: '#e7ecf5' }} labelFormatter={axisDate} formatter={pct} />
+                labelStyle={{ color: '#e7ecf5' }} labelFormatter={axisDate} formatter={fmt} />
               <ReferenceLine y={0} stroke="#5a6a8c" strokeWidth={1} />
-              {area.map((k) => (
-                <Area key={k} type="monotone" dataKey={k} stroke={AREA_C} fill={AREA_C}
-                  fillOpacity={0.6} strokeWidth={1.4} connectNulls isAnimationActive={false} />
+              {marks.filter((m) => m.kind === 'area').map((m) => (
+                <Area key={m.key} type="monotone" dataKey={m.key} stroke={m.color} fill={m.color}
+                  fillOpacity={0.55} strokeWidth={1.2} connectNulls isAnimationActive={false} />
               ))}
-              {bar.map((k) => (
-                <Bar key={k} dataKey={k} fill={BAR_C} isAnimationActive={false} />
+              {marks.filter((m) => m.kind === 'bar').map((m) => (
+                <Bar key={m.key} dataKey={m.key} fill={m.color} isAnimationActive={false} />
+              ))}
+              {marks.filter((m) => m.kind === 'line').map((m) => (
+                <Line key={m.key} type="monotone" dataKey={m.key} stroke={m.color} dot={false}
+                  strokeWidth={1.6} connectNulls isAnimationActive={false} />
               ))}
             </ComposedChart>
           </ResponsiveContainer>
@@ -397,8 +411,8 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
         <div className="chart-legend">
           {state.keys.map((k) => (
             <span className="leg" key={k}>
-              <i style={{ background: area.includes(k) ? AREA_C : BAR_C }} />
-              {k}: <strong>{pct(shownLast[k])}</strong>
+              <i style={{ background: colorOf(k) }} />
+              {k}: <strong>{fmt(shownLast[k])}</strong>
             </span>
           ))}
         </div>
