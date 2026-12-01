@@ -149,7 +149,7 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
           res = await buildCorpJunk(byRole('corp', 0)?.instrument_id, byRole('junk', 1)?.instrument_id)
         } else if (def.chart_type === 'index_common') {
           const withKeys = keysFor(def.series, instrumentsById)
-          res = await buildIndexCommon(withKeys.map((s) => ({ key: s.key, instrumentId: s.instrument_id })), anchorISO, 'ALL')
+          res = await buildIndexCommon(withKeys.map((s) => ({ key: s.key, instrumentId: s.instrument_id })))
         } else if (def.chart_type === 'seasonal') {
           res = await buildSeasonal(def.series[0].instrument_id)
         } else if (def.chart_type === 'nitrogen_spread') {

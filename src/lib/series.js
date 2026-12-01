@@ -141,19 +141,52 @@ export async function buildIndexedSeries(series, anchorISO, range) {
 // ALL have data (e.g. S&P 500 / ex-Mag 7 / Mag 7 from Jan 2019), and start the
 // chart there — a like-for-like relative-performance comparison instead of each
 // line rebasing to its own (different) start.
-export async function buildIndexCommon(series, anchorISO, range) {
-  const base = await buildValueSeries(series, anchorISO, range)
-  const keys = base.keys
-  let startIdx = -1
-  for (let i = 0; i < base.data.length; i++) {
-    if (keys.every((k) => base.data[i][k] != null)) { startIdx = i; break }
+export async function buildIndexCommon(series) {
+  const ids = series.map((s) => s.instrumentId)
+  const obs = await fetchObservations(ids, null)
+  const keys = series.map((s) => s.key)
+
+  // Common start = the latest first-observation across the series (the earliest
+  // date on which they all exist, e.g. 2019 for S&P / ex-Mag 7 / Mag 7).
+  let commonStart = null
+  for (const s of series) {
+    const pts = obs.get(s.instrumentId) || []
+    if (!pts.length) return { data: [], keys }
+    if (commonStart === null || pts[0].date > commonStart) commonStart = pts[0].date
   }
-  if (startIdx < 0) return { data: [], keys }
+
+  // Restrict each series to the shared window FIRST, then downsample — so the
+  // ~800-point budget is spent on the window actually shown (full daily detail),
+  // not diluted across decades of pre-window history one series happens to have.
+  const perKey = {}
+  const dateSet = new Set()
+  for (const s of series) {
+    const win = (obs.get(s.instrumentId) || []).filter((p) => p.date >= commonStart)
+    const ds = downsample(win)
+    perKey[s.key] = new Map(ds.map((p) => [p.date, p.value]))
+    for (const p of ds) dateSet.add(p.date)
+  }
+  const dates = Array.from(dateSet).sort()
+
+  // Forward-fill within each series' span so all lines share the daily axis.
+  for (const k of keys) {
+    const m = perKey[k]
+    let firstIdx = -1, lastIdx = -1
+    for (let i = 0; i < dates.length; i++) if (m.has(dates[i])) { if (firstIdx < 0) firstIdx = i; lastIdx = i }
+    if (firstIdx < 0) continue
+    let carried = null
+    for (let i = firstIdx; i <= lastIdx; i++) {
+      if (m.has(dates[i])) carried = m.get(dates[i]); else m.set(dates[i], carried)
+    }
+  }
+
   const bases = {}
-  for (const k of keys) bases[k] = base.data[startIdx][k]
-  const data = base.data.slice(startIdx).map((row) => {
-    const r = { date: row.date }
-    for (const k of keys) r[k] = (row[k] != null && bases[k]) ? (row[k] / bases[k]) * 100 : null
+  for (const k of keys) {
+    for (const d of dates) { const v = perKey[k].get(d); if (v != null) { bases[k] = v; break } }
+  }
+  const data = dates.map((date) => {
+    const r = { date }
+    for (const k of keys) { const v = perKey[k].get(date); r[k] = (v != null && bases[k]) ? (v / bases[k]) * 100 : null }
     return r
   })
   return { data, keys }
