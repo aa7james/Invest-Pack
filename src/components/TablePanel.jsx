@@ -49,11 +49,13 @@ export default function TablePanel({ chart }) {
     const w = (Math.abs(n) / max) * 50
     return (
       <td className="barcell">
-        <span className={`cell-val ${pos ? 'pos' : 'neg'}`}>{Math.round(n)}</span>
-        <span className="bar-track">
-          <span className="bar-zero" />
-          <span className={`bar ${pos ? 'pos' : 'neg'}`}
-            style={pos ? { left: '50%', width: `${w}%` } : { right: '50%', width: `${w}%` }} />
+        <span className="bc">
+          <span className="bar-track">
+            <span className="bar-zero" />
+            <span className={`bar ${pos ? 'pos' : 'neg'}`}
+              style={pos ? { left: '50%', width: `${w}%` } : { right: '50%', width: `${w}%` }} />
+          </span>
+          <span className={`cell-val ${pos ? 'pos' : 'neg'}`}>{pos ? '+' : '−'}{Math.abs(Math.round(n))}%</span>
         </span>
       </td>
     )

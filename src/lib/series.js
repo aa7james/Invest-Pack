@@ -706,10 +706,13 @@ export async function buildZarTwi(usdId, twiId) {
   return { data: pts, keys: [USD, TWI, DIFF], xKey: 'date', zarTwi: { lines: [USD, TWI], area: DIFF } }
 }
 
-// Relative strength of the SA sector indices: each index ÷ the geometric mean of
-// the other two, so the three always balance around 1. Horizontal bands mark the
-// pooled mean ± 1 and 2 standard deviations of log(relative value) — on a log
-// axis, so "2× the others" and "½×" sit symmetrically about the mean.
+// Relative strength of the SA sector indices: the three sector price indices, each
+// rebased to 100 at the *start of the window shown*. Whichever sector climbs above
+// the others has outperformed since that start date; below means it has lagged. The
+// rebasing happens in the chart (SeriesChart) off the visible rows via `rebaseToStart`,
+// so moving the FROM date re-indexes all three lines to the new start — a true
+// from-the-start comparison. We return the raw index levels (full daily resolution,
+// no downsampling) so each window rebases and thins against its own points.
 export async function buildRelativeStrength(indId, finId, resId) {
   const obs = await fetchObservations([indId, finId, resId], null)
   const mi = new Map((obs.get(indId) || []).map((p) => [p.date, p.value]))
@@ -718,24 +721,11 @@ export async function buildRelativeStrength(indId, finId, resId) {
   const dates = Array.from(mi.keys()).filter((d) => mf.has(d) && mr.has(d)
     && mi.get(d) > 0 && mf.get(d) > 0 && mr.get(d) > 0).sort()
   const IND = 'Industrials', FIN = 'Financials', RES = 'Resources'
-  const geom = (x, y) => Math.sqrt(x * y)
-  let rows = dates.map((date) => {
-    const i = mi.get(date), f = mf.get(date), r = mr.get(date)
-    return { date, [IND]: i / geom(f, r), [FIN]: f / geom(i, r), [RES]: r / geom(i, f) }
-  })
-  const logs = []
-  for (const x of rows) for (const k of [IND, FIN, RES]) if (x[k] > 0) logs.push(Math.log(x[k]))
-  const m = logs.reduce((s, v) => s + v, 0) / (logs.length || 1)
-  const sd = Math.sqrt(logs.reduce((s, v) => s + (v - m) ** 2, 0) / (logs.length || 1))
-  const band = (k) => Math.exp(m + k * sd)
-  const refLines = [
-    { y: band(0), color: '#6c7a99' },
-    { y: band(1), color: '#6c7a99', dashed: true }, { y: band(-1), color: '#6c7a99', dashed: true },
-    { y: band(2), color: '#55608a', dotted: true }, { y: band(-2), color: '#55608a', dotted: true },
-  ]
-  rows = downsample(rows)
+  const rows = dates.map((date) => ({
+    date, [IND]: mi.get(date), [FIN]: mf.get(date), [RES]: mr.get(date),
+  }))
   return {
-    data: rows, keys: [IND, FIN, RES], xKey: 'date', refLines, logY: true,
+    data: rows, keys: [IND, FIN, RES], xKey: 'date', logY: true, rebaseToStart: true,
     colors: { [IND]: '#e5674f', [FIN]: '#8a63d2', [RES]: '#35c78a' },
   }
 }

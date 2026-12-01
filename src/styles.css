@@ -511,11 +511,17 @@ a { color: var(--accent); }
 .ytd-val.up { color: #5fb878; }
 .ytd-val.down { color: #e5674f; }
 
-/* Generic data table panel (Forward P/E, Total Return) */
-.data-table-wrap { overflow-x: auto; padding: 2px; }
-.data-table { border-collapse: collapse; width: 100%; font-size: 13px; }
-.data-table th, .data-table td { border: 1px solid #2a3550; padding: 5px 10px; text-align: right; white-space: nowrap; }
-.data-table th { background: #1c2740; color: #c7d2e8; font-weight: 700; }
+/* Generic data table panel (Forward P/E, Total Return, Currencies) */
+.data-table-wrap { overflow-x: auto; padding: 0; border: 1px solid #263150; border-radius: 10px; }
+.data-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px;
+  font-variant-numeric: tabular-nums; }
+.data-table th, .data-table td { padding: 8px 14px; text-align: right; white-space: nowrap;
+  border-bottom: 1px solid #222c47; }
+.data-table thead th { position: sticky; top: 0; background: #151e34; color: #8fa0c4;
+  font-weight: 600; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
+.data-table tbody tr:last-child td { border-bottom: none; }
+.data-table tbody tr:nth-child(even) td { background: rgba(255,255,255,0.013); }
+.data-table tbody tr:hover td { background: rgba(79,140,255,0.07); }
 .data-table td.lbl, .data-table th.lbl { text-align: left; font-weight: 600; color: var(--text, #e7ecf5); }
 .data-table td.pos { color: #5fb878; font-weight: 600; }
 .data-table td.neg { color: #e5674f; font-weight: 600; }
@@ -524,13 +530,18 @@ a { color: var(--accent); }
 /* Average readout in a line-chart legend (e.g. JSE Avrg PE) */
 .leg-avg { color: var(--muted, #93a0bd); font-weight: 400; }
 
-/* Data-bar cells (Currencies Performance table) */
-.data-table td.barcell { position: relative; min-width: 76px; padding: 3px 8px; }
-.data-table td.barcell .cell-val { display: inline-block; min-width: 26px; text-align: right; font-weight: 600; font-size: 12px; }
-.data-table td.barcell .cell-val.pos { color: #5fb878; }
-.data-table td.barcell .cell-val.neg { color: #e5674f; }
-.data-table .bar-track { position: relative; display: block; height: 9px; margin-top: 2px; }
-.data-table .bar-zero { position: absolute; left: 50%; top: -1px; bottom: -1px; width: 1px; background: #3a465f; }
-.data-table .bar { position: absolute; top: 0; bottom: 0; border-radius: 1px; }
-.data-table .bar.pos { background: #5fb878; }
-.data-table .bar.neg { background: #e5674f; }
+/* Data-bar cells (Currencies Performance table): a lane with the bar, then the
+   value in a fixed right column, all on one row — reads like a bullet chart. */
+.data-table td.barcell { padding: 6px 12px; min-width: 104px; }
+.data-table td.barcell .bc { display: flex; align-items: center; gap: 10px; }
+.data-table td.barcell .bar-track { position: relative; flex: 1 1 auto; height: 15px; min-width: 44px;
+  background: rgba(255,255,255,0.035); border-radius: 4px; }
+.data-table td.barcell .bar-zero { position: absolute; left: 50%; top: 2px; bottom: 2px; width: 1px;
+  background: rgba(255,255,255,0.14); }
+.data-table td.barcell .bar { position: absolute; top: 2px; bottom: 2px; border-radius: 3px; }
+.data-table td.barcell .bar.pos { background: linear-gradient(90deg, #3f9a62, #5fb878); }
+.data-table td.barcell .bar.neg { background: linear-gradient(90deg, #e5674f, #c8503a); }
+.data-table td.barcell .cell-val { flex: 0 0 auto; width: 38px; text-align: right;
+  font-weight: 600; font-size: 12px; }
+.data-table td.barcell .cell-val.pos { color: #7bc893; }
+.data-table td.barcell .cell-val.neg { color: #ec8071; }

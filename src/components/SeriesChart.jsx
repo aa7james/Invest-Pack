@@ -248,7 +248,7 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
             if (res.data[i][k] != null) { last[k] = res.data[i][k]; break }
           }
         }
-        setState({ loading: false, data: res.data, keys: res.keys, error: null, last, xKey: res.xKey || 'date', ticks: res.ticks || null, tickLabels: res.tickLabels || null, dual: res.dual || null, stacked: res.stacked || false, bar: res.bar || false, stackedBar: res.stackedBar || false, domainMax: res.domainMax || null, composed: res.composed || null, percent: res.percent || false, refLines: res.refLines || null, logY: res.logY || false, colors: res.colors || null, zarTwi: res.zarTwi || null })
+        setState({ loading: false, data: res.data, keys: res.keys, error: null, last, xKey: res.xKey || 'date', ticks: res.ticks || null, tickLabels: res.tickLabels || null, dual: res.dual || null, stacked: res.stacked || false, bar: res.bar || false, stackedBar: res.stackedBar || false, domainMax: res.domainMax || null, composed: res.composed || null, percent: res.percent || false, refLines: res.refLines || null, logY: res.logY || false, colors: res.colors || null, zarTwi: res.zarTwi || null, rebaseToStart: res.rebaseToStart || false })
       } catch (e) {
         if (alive) setState({ loading: false, data: [], keys: [], error: e.message || String(e), last: {} })
       }
@@ -293,6 +293,32 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
       }
       return r
     })
+  }
+
+  // Relative-strength style charts carry raw index levels at full daily resolution
+  // and ask to be rebased to 100 at the first *visible* point (always — not only
+  // when a window is set), so changing the FROM date re-indexes every line to the
+  // new start. Rebase first, then thin the (possibly long) window so a short span
+  // keeps full detail instead of inheriting a coarse full-history sampling.
+  if (state.rebaseToStart) {
+    const firsts = {}
+    for (const k of state.keys) {
+      for (const row of data) { if (row[k] != null) { firsts[k] = row[k]; break } }
+    }
+    data = data.map((row) => {
+      const r = { date: row.date }
+      for (const k of state.keys) {
+        r[k] = (row[k] != null && firsts[k]) ? (row[k] / firsts[k]) * 100 : null
+      }
+      return r
+    })
+    const MAX_PTS = 900
+    if (data.length > MAX_PTS) {
+      const step = Math.ceil(data.length / MAX_PTS)
+      const thinned = data.filter((_, i) => i % step === 0)
+      if (thinned[thinned.length - 1] !== data[data.length - 1]) thinned.push(data[data.length - 1])
+      data = thinned
+    }
   }
 
   // Legend values should reflect what's actually plotted: the last point in the
