@@ -7,6 +7,7 @@ import ImagePanel from './ImagePanel'
 import StackedBarPanel from './StackedBarPanel'
 import YtdBarPanel from './YtdBarPanel'
 import TablePanel from './TablePanel'
+import CategoryBarPanel from './CategoryBarPanel'
 import Lazy from './Lazy'
 import { updateChart } from '../lib/charts'
 import { getAxis, saveAxis } from '../lib/axisPrefs'
@@ -213,6 +214,8 @@ function PackItem({ chart, instrumentsById, anchorISO, onChanged, eager, drag, e
         <YtdBarPanel chart={chart} height={axis.height || 560} />
       ) : chart.chart_type === 'table' ? (
         <TablePanel chart={chart} />
+      ) : chart.chart_type === 'cat_bar' ? (
+        <CategoryBarPanel chart={chart} height={axis.height || 420} />
       ) : chart.chart_type === 'stacked_bar' ? (
         <>
           {axisOpen && (
