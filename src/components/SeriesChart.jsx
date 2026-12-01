@@ -691,13 +691,18 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
               formatter={(v) => fmtNum(v)} />
             {refLines && refLines.map((r, idx) => (
               <ReferenceLine key={`ref-${idx}`} y={r.y} stroke={r.color || '#5a6a8c'}
-                strokeDasharray={dashOf(r)} strokeOpacity={0.8} ifOverflow="extendDomain" />
+                strokeDasharray={dashOf(r)} strokeWidth={r.width || 1}
+                strokeOpacity={r.opacity || 0.8} ifOverflow="extendDomain" />
             ))}
             {orderedKeys.map((k) => {
               const i = state.keys.indexOf(k)
               const isCurrent = k === currentKey
+              // Straight segments for sparse annual series (e.g. the Big Mac charts) —
+              // monotone smoothing invents curves between yearly points. Dense series
+              // stay smoothed.
+              const lineType = (state.xKey === 'date' && data.length <= 40) ? 'linear' : 'monotone'
               return (
-                <Line key={k} type="monotone" dataKey={k} stroke={colorFor(k, i)}
+                <Line key={k} type={lineType} dataKey={k} stroke={colorFor(k, i)}
                   dot={false} strokeWidth={isCurrent ? 3.4 : 1.4}
                   strokeOpacity={seasonal && !isCurrent ? 0.55 : 1}
                   connectNulls isAnimationActive={false} />

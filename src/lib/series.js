@@ -770,8 +770,14 @@ export function relStrengthTransform(data, keys) {
     return Math.sqrt(arr.reduce((s, v) => s + (v - m) ** 2, 0) / arr.length)
   }
   const sigma = (sd(all3[IND]) + sd(all3[FIN]) + sd(all3[RES])) / 3 || 0.0001
-  const refLines = [{ y: 1, color: '#8a97b8' }]
-  const styles = { 1: { color: '#6c7a99', dashed: true }, 2: { color: '#55608a', dotted: true }, 3: { color: '#434d75', dotted: true } }
+  // Bands are DATA, not grid — make them read clearly above the dashed CartesianGrid:
+  // brighter than the gridlines, a touch thicker, nearly opaque.
+  const refLines = [{ y: 1, color: '#d4ddf0', width: 1.5, opacity: 0.9 }]
+  const styles = {
+    1: { color: '#b2bee2', dashed: true, width: 1.5, opacity: 0.95 },
+    2: { color: '#97a4cc', dotted: true, width: 1.4, opacity: 0.9 },
+    3: { color: '#8190bb', dotted: true, width: 1.3, opacity: 0.85 },
+  }
   for (const k of [1, 2, 3]) {
     refLines.push({ y: 1 * (1 + k * sigma), ...styles[k] })
     refLines.push({ y: 1 / (1 + k * sigma), ...styles[k] })
