@@ -667,6 +667,79 @@ export async function buildRatioSeries(a, b, anchorISO, range, label) {
   return { data: pts, keys: [label] }
 }
 
+// JSE PE / S&P PE ratio, with an "Equal = 1" reference and the period average.
+export async function buildPeRatio(a, b) {
+  const obs = await fetchObservations([a.instrumentId, b.instrumentId], null)
+  const ma = new Map((obs.get(a.instrumentId) || []).map((p) => [p.date, p.value]))
+  const mb = new Map((obs.get(b.instrumentId) || []).map((p) => [p.date, p.value]))
+  const dates = Array.from(ma.keys()).filter((d) => mb.has(d) && mb.get(d)).sort()
+  let pts = dates.map((date) => ({ date, Ratio: ma.get(date) / mb.get(date) }))
+  pts = downsample(pts)
+  const vals = pts.map((p) => p.Ratio).filter((v) => v != null)
+  const mean = vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : null
+  return {
+    data: pts, keys: ['Ratio'], xKey: 'date',
+    refLines: [
+      { y: 1, color: '#35c78a', label: 'Equal' },
+      ...(mean != null ? [{ y: mean, color: '#9fb3d8', dashed: true, label: 'Average' }] : []),
+    ],
+  }
+}
+
+// USDZAR and the ZAR trade-weighted index, both indexed to 100 at the common
+// start; the TWI is inverted (base/value) so a weaker rand rises with USDZAR.
+// The grey "Difference" (USDZAR idx − TWI idx) is shown on a second axis.
+export async function buildZarTwi(usdId, twiId) {
+  const obs = await fetchObservations([usdId, twiId], null)
+  const mu = new Map((obs.get(usdId) || []).map((p) => [p.date, p.value]))
+  const mt = new Map((obs.get(twiId) || []).map((p) => [p.date, p.value]))
+  const dates = Array.from(mu.keys()).filter((d) => mt.has(d) && mu.get(d) && mt.get(d)).sort()
+  if (!dates.length) return { data: [], keys: [] }
+  const ub = mu.get(dates[0]); const tb = mt.get(dates[0])
+  const USD = 'USDZAR Currency'; const TWI = 'ZAR Trade Weighted Index'; const DIFF = 'Difference'
+  let pts = dates.map((date) => {
+    const u = (mu.get(date) / ub) * 100
+    const t = (tb / mt.get(date)) * 100   // inverted: weaker rand -> up
+    return { date, [USD]: u, [TWI]: t, [DIFF]: u - t }
+  })
+  pts = downsample(pts)
+  return { data: pts, keys: [USD, TWI, DIFF], xKey: 'date', zarTwi: { lines: [USD, TWI], area: DIFF } }
+}
+
+// Relative strength of the SA sector indices: each index ÷ the geometric mean of
+// the other two, so the three always balance around 1. Horizontal bands mark the
+// pooled mean ± 1 and 2 standard deviations of log(relative value) — on a log
+// axis, so "2× the others" and "½×" sit symmetrically about the mean.
+export async function buildRelativeStrength(indId, finId, resId) {
+  const obs = await fetchObservations([indId, finId, resId], null)
+  const mi = new Map((obs.get(indId) || []).map((p) => [p.date, p.value]))
+  const mf = new Map((obs.get(finId) || []).map((p) => [p.date, p.value]))
+  const mr = new Map((obs.get(resId) || []).map((p) => [p.date, p.value]))
+  const dates = Array.from(mi.keys()).filter((d) => mf.has(d) && mr.has(d)
+    && mi.get(d) > 0 && mf.get(d) > 0 && mr.get(d) > 0).sort()
+  const IND = 'Industrials', FIN = 'Financials', RES = 'Resources'
+  const geom = (x, y) => Math.sqrt(x * y)
+  let rows = dates.map((date) => {
+    const i = mi.get(date), f = mf.get(date), r = mr.get(date)
+    return { date, [IND]: i / geom(f, r), [FIN]: f / geom(i, r), [RES]: r / geom(i, f) }
+  })
+  const logs = []
+  for (const x of rows) for (const k of [IND, FIN, RES]) if (x[k] > 0) logs.push(Math.log(x[k]))
+  const m = logs.reduce((s, v) => s + v, 0) / (logs.length || 1)
+  const sd = Math.sqrt(logs.reduce((s, v) => s + (v - m) ** 2, 0) / (logs.length || 1))
+  const band = (k) => Math.exp(m + k * sd)
+  const refLines = [
+    { y: band(0), color: '#6c7a99' },
+    { y: band(1), color: '#6c7a99', dashed: true }, { y: band(-1), color: '#6c7a99', dashed: true },
+    { y: band(2), color: '#55608a', dotted: true }, { y: band(-2), color: '#55608a', dotted: true },
+  ]
+  rows = downsample(rows)
+  return {
+    data: rows, keys: [IND, FIN, RES], xKey: 'date', refLines, logY: true,
+    colors: { [IND]: '#e5674f', [FIN]: '#8a63d2', [RES]: '#35c78a' },
+  }
+}
+
 // Spread A - B on dates where both exist.
 export async function buildSpreadSeries(a, b, anchorISO, range, label) {
   const from = rangeStart(anchorISO, range)

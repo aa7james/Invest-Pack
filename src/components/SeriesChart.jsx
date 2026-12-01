@@ -9,6 +9,7 @@ import {
   buildCropProgress, buildIqfRatio, buildProxyFeed, buildRolling12,
   buildOemShare, buildHireRolling, buildDailyAvg, buildPerVisitor, buildMacauYtd,
   buildVisitorsStack, buildFeedSellingYoY, buildCorpJunk, buildIndexCommon,
+  buildPeRatio, buildZarTwi, buildRelativeStrength,
 } from '../lib/series'
 import { fmtNum } from '../lib/format'
 import { loadCPI, inflationRate } from '../lib/inflation'
@@ -147,6 +148,19 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
         } else if (def.chart_type === 'corp_junk') {
           const byRole = (r, i) => (def.series.find((s) => s.role === r) || def.series[i])
           res = await buildCorpJunk(byRole('corp', 0)?.instrument_id, byRole('junk', 1)?.instrument_id)
+        } else if (def.chart_type === 'pe_ratio') {
+          const a = def.series.find((s) => s.role === 'spread_a') || def.series[0]
+          const b = def.series.find((s) => s.role === 'spread_b') || def.series[1]
+          res = await buildPeRatio({ instrumentId: a.instrument_id }, { instrumentId: b.instrument_id })
+        } else if (def.chart_type === 'zar_twi') {
+          const u = def.series.find((s) => s.role === 'usd') || def.series[0]
+          const t = def.series.find((s) => s.role === 'twi') || def.series[1]
+          res = await buildZarTwi(u.instrument_id, t.instrument_id)
+        } else if (def.chart_type === 'relative_strength') {
+          const ind = def.series.find((s) => s.role === 'ind') || def.series[0]
+          const fin = def.series.find((s) => s.role === 'fin') || def.series[1]
+          const rsc = def.series.find((s) => s.role === 'res') || def.series[2]
+          res = await buildRelativeStrength(ind.instrument_id, fin.instrument_id, rsc.instrument_id)
         } else if (def.chart_type === 'index_common') {
           const withKeys = keysFor(def.series, instrumentsById)
           res = await buildIndexCommon(withKeys.map((s) => ({ key: s.key, instrumentId: s.instrument_id })))
@@ -234,7 +248,7 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
             if (res.data[i][k] != null) { last[k] = res.data[i][k]; break }
           }
         }
-        setState({ loading: false, data: res.data, keys: res.keys, error: null, last, xKey: res.xKey || 'date', ticks: res.ticks || null, tickLabels: res.tickLabels || null, dual: res.dual || null, stacked: res.stacked || false, bar: res.bar || false, stackedBar: res.stackedBar || false, domainMax: res.domainMax || null, composed: res.composed || null, percent: res.percent || false })
+        setState({ loading: false, data: res.data, keys: res.keys, error: null, last, xKey: res.xKey || 'date', ticks: res.ticks || null, tickLabels: res.tickLabels || null, dual: res.dual || null, stacked: res.stacked || false, bar: res.bar || false, stackedBar: res.stackedBar || false, domainMax: res.domainMax || null, composed: res.composed || null, percent: res.percent || false, refLines: res.refLines || null, logY: res.logY || false, colors: res.colors || null, zarTwi: res.zarTwi || null })
       } catch (e) {
         if (alive) setState({ loading: false, data: [], keys: [], error: e.message || String(e), last: {} })
       }
@@ -568,6 +582,45 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
     )
   }
 
+  // USDZAR vs ZAR trade-weighted (both indexed to 100): two lines on the left
+  // axis and the grey "Difference" as an area on a second axis.
+  if (state.zarTwi) {
+    const { lines, area } = state.zarTwi
+    const LC = { [lines[0]]: '#4f8cff', [lines[1]]: '#e0792e' }
+    return (
+      <div>
+        <div style={{ width: '100%', height }}>
+          <ResponsiveContainer>
+            <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 4, left: 0 }}>
+              <CartesianGrid stroke="#2a3550" strokeDasharray="3 3" />
+              <XAxis dataKey="date" tickFormatter={axisDate}
+                tick={{ fill: '#93a0bd', fontSize: 11 }} minTickGap={60} stroke="#2a3550" />
+              <YAxis yAxisId="L" tick={{ fill: '#93a0bd', fontSize: 11 }} stroke="#2a3550"
+                domain={yHasOverride ? yDomainOv : ['auto', 'auto']} allowDataOverflow={yHasOverride}
+                tickFormatter={(v) => fmtNum(v)} width={66} />
+              <YAxis yAxisId="R" orientation="right" tick={{ fill: '#93a0bd', fontSize: 11 }} stroke="#2a3550"
+                domain={['auto', 'auto']} tickFormatter={(v) => fmtNum(v)} width={56} />
+              <Tooltip contentStyle={{ background: '#171e2e', border: '1px solid #2a3550', borderRadius: 8, fontSize: 12 }}
+                labelStyle={{ color: '#e7ecf5' }} labelFormatter={axisDate} formatter={(v) => fmtNum(v)} />
+              <Area yAxisId="R" type="monotone" dataKey={area} stroke="#8a93a6" fill="#8a93a6"
+                fillOpacity={0.35} strokeWidth={0} connectNulls isAnimationActive={false} />
+              {lines.map((k) => (
+                <Line key={k} yAxisId="L" type="monotone" dataKey={k} stroke={LC[k]} dot={false}
+                  strokeWidth={1.6} connectNulls isAnimationActive={false} />
+              ))}
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+        <div className="chart-legend">
+          <span className="leg"><i style={{ background: '#8a93a6' }} />{area}: <strong>{fmtNum(shownLast[area])}</strong></span>
+          {lines.map((k) => (
+            <span className="leg" key={k}><i style={{ background: LC[k] }} />{k}: <strong>{fmtNum(shownLast[k])}</strong></span>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
   // Optional per-series average: a dashed horizontal at each series' mean over
   // the shown window (the pack's "JSE Avrg PE" / "S&P Avrg PB" style lines).
   const showAvg = def.chart_type === 'value_avg'
@@ -584,10 +637,12 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
   // thick, and drawn on top of the faded historical years.
   const seasonal = state.xKey === 'month' || state.xKey === 'week'
   const currentKey = seasonal ? state.keys[state.keys.length - 1] : null
-  const colorFor = (k, i) => (k === currentKey ? '#ffffff' : lineColor(i, state.keys.length))
+  const colorFor = (k, i) => (k === currentKey ? '#ffffff'
+    : (state.colors && state.colors[k]) || lineColor(i, state.keys.length))
   const orderedKeys = seasonal
     ? [...state.keys.filter((k) => k !== currentKey), currentKey]
     : state.keys
+  const dashOf = (r) => (r.dotted ? '2 4' : r.dashed ? '6 5' : undefined)
 
   return (
     <div>
@@ -602,7 +657,9 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
               ticks={state.xKey === 'week' && state.ticks ? state.ticks : undefined}
               tick={{ fill: '#93a0bd', fontSize: 11 }} minTickGap={state.xKey === 'date' ? 60 : 0} stroke="#2a3550" />
             <YAxis tick={{ fill: '#93a0bd', fontSize: 11 }} stroke="#2a3550"
-              domain={yHasOverride ? yDomainOv : ['auto', 'auto']} allowDataOverflow={yHasOverride}
+              scale={state.logY ? 'log' : 'auto'}
+              domain={yHasOverride ? yDomainOv : (state.logY ? ['auto', 'auto'] : ['auto', 'auto'])}
+              allowDataOverflow={yHasOverride}
               tickFormatter={(v) => fmtNum(v)} width={94} />
             <Tooltip
               contentStyle={{ background: '#171e2e', border: '1px solid #2a3550', borderRadius: 8, fontSize: 12 }}
@@ -611,6 +668,10 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
                 ? (w) => `${(state.tickLabels && state.tickLabels[w]) || 'Week'} · week ${w}`
                 : undefined}
               formatter={(v) => fmtNum(v)} />
+            {state.refLines && state.refLines.map((r, idx) => (
+              <ReferenceLine key={`ref-${idx}`} y={r.y} stroke={r.color || '#5a6a8c'}
+                strokeDasharray={dashOf(r)} strokeOpacity={0.8} ifOverflow="extendDomain" />
+            ))}
             {orderedKeys.map((k) => {
               const i = state.keys.indexOf(k)
               const isCurrent = k === currentKey
@@ -640,6 +701,12 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
             </span>
           )
         })}
+        {state.refLines && state.refLines.filter((r) => r.label).map((r, idx) => (
+          <span className="leg" key={`rl-${idx}`}>
+            <i style={{ background: r.color || '#5a6a8c' }} />
+            {r.label}: <strong>{fmtNum(r.y)}</strong>
+          </span>
+        ))}
       </div>
       <CagrRow />
     </div>
