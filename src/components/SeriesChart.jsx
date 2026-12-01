@@ -669,7 +669,7 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
     <div>
       <div style={{ width: '100%', height }}>
         <ResponsiveContainer>
-          <LineChart data={data} margin={{ top: 8, right: 16, bottom: 4, left: 0 }}>
+          <LineChart data={data} margin={{ top: 8, right: (refLines && refLines.some((r) => r.edgeLabel)) ? 46 : 16, bottom: 4, left: 0 }}>
             <CartesianGrid stroke="#2a3550" strokeDasharray="3 3" />
             <XAxis dataKey={state.xKey}
               tickFormatter={state.xKey === 'date' ? axisDate
@@ -692,7 +692,8 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
             {refLines && refLines.map((r, idx) => (
               <ReferenceLine key={`ref-${idx}`} y={r.y} stroke={r.color || '#5a6a8c'}
                 strokeDasharray={dashOf(r)} strokeWidth={r.width || 1}
-                strokeOpacity={r.opacity || 0.8} ifOverflow="extendDomain" />
+                strokeOpacity={r.opacity || 0.8} ifOverflow="extendDomain"
+                label={r.edgeLabel ? { value: r.edgeLabel, position: 'right', fill: r.color || '#aeb9d6', fontSize: 10, offset: 6 } : undefined} />
             ))}
             {orderedKeys.map((k) => {
               const i = state.keys.indexOf(k)
