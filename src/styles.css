@@ -520,3 +520,6 @@ a { color: var(--accent); }
 .data-table td.pos { color: #5fb878; font-weight: 600; }
 .data-table td.neg { color: #e5674f; font-weight: 600; }
 .data-table tr.hi td { background: rgba(224,161,58,0.10); font-weight: 700; }
+
+/* Average readout in a line-chart legend (e.g. JSE Avrg PE) */
+.leg-avg { color: var(--muted, #93a0bd); font-weight: 400; }

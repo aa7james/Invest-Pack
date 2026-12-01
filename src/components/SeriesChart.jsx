@@ -295,9 +295,14 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
   // (value + index); spreads/ratios/seasonals aren't growth series. Also skip
   // rate/percentage series (yields, inflation, margins — unit '%'), where a CAGR
   // of an already-annualised rate is meaningless.
+  // Non-growth units (rates %, spreads bps, ratios x) — a CAGR of these is
+  // meaningless, so suppress it when every plotted series is one of them.
+  const NO_CAGR_UNITS = new Set(['%', 'bps', 'x'])
   const seriesUnits = (def.series || []).map((s) => instrumentsById.get(s.instrument_id)?.unit)
-  const allPct = seriesUnits.length > 0 && seriesUnits.every((u) => u === '%')
-  const showCagr = state.xKey === 'date' && !allPct
+  const seriesNames = (def.series || []).map((s) => instrumentsById.get(s.instrument_id)?.name || '')
+  const isVol = seriesNames.some((n) => /\bVIX\b|volatilit/i.test(n)) || /\bVIX\b|volatilit/i.test(def.title || '')
+  const noCagr = isVol || (seriesUnits.length > 0 && seriesUnits.every((u) => NO_CAGR_UNITS.has(u)))
+  const showCagr = state.xKey === 'date' && !noCagr
     && (def.chart_type === 'value' || def.chart_type === 'index' || def.chart_type === 'index_common')
   const cagr = {}
   if (showCagr) {
@@ -563,6 +568,18 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
     )
   }
 
+  // Optional per-series average: a dashed horizontal at each series' mean over
+  // the shown window (the pack's "JSE Avrg PE" / "S&P Avrg PB" style lines).
+  const showAvg = def.chart_type === 'value_avg'
+  const avgByKey = {}
+  if (showAvg) {
+    for (const k of state.keys) {
+      let sum = 0, n = 0
+      for (const r of data) { if (r[k] != null) { sum += r[k]; n += 1 } }
+      if (n) avgByKey[k] = sum / n
+    }
+  }
+
   // On a seasonal overlay, highlight the current (latest) crop year: bright,
   // thick, and drawn on top of the faded historical years.
   const seasonal = state.xKey === 'month' || state.xKey === 'week'
@@ -604,6 +621,10 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
                   connectNulls isAnimationActive={false} />
               )
             })}
+            {showAvg && state.keys.map((k, i) => (avgByKey[k] != null ? (
+              <ReferenceLine key={`avg-${k}`} y={avgByKey[k]} stroke={lineColor(i, state.keys.length)}
+                strokeDasharray="6 5" strokeOpacity={0.75} ifOverflow="extendDomain" />
+            ) : null))}
           </LineChart>
         </ResponsiveContainer>
       </div>
@@ -615,6 +636,7 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
               style={isCurrent ? { color: '#fff', fontWeight: 700 } : undefined}>
               <i style={{ background: colorFor(k, i) }} />
               {k}: <strong>{fmtNum(shownLast[k])}</strong>
+              {showAvg && avgByKey[k] != null ? <span className="leg-avg"> · avg {fmtNum(avgByKey[k])}</span> : null}
             </span>
           )
         })}
