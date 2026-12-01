@@ -74,8 +74,10 @@ def api(method, path, body=None, prefer=None):
 
 
 def iid(name):
-    r = api('GET', '/rest/v1/instruments?select=id&name=eq.' + urllib.parse.quote(name))
-    return r[0]['id'] if r else None
+    # returns (id, source) or (None, None); only 'manual' instruments are writable
+    # by the app key — Bloomberg-pulled ones are filled by the watcher instead.
+    r = api('GET', '/rest/v1/instruments?select=id,source&name=eq.' + urllib.parse.quote(name))
+    return (r[0]['id'], r[0].get('source')) if r else (None, None)
 
 
 def monthly(pairs):
@@ -94,9 +96,12 @@ def monthly(pairs):
 
 
 def seed(name, month_map):
-    i = iid(name)
+    i, src = iid(name)
     if i is None:
         print('  SKIP (instrument missing): %s' % name)
+        return False
+    if src != 'manual':
+        print('  SKIP (now %s-sourced, watcher fills it): %s' % (src, name))
         return False
     api('DELETE', '/rest/v1/pack_data?instrument_id=eq.%d' % i, prefer='return=minimal')
     payload = [{'instrument_id': i, 'obs_date': d, 'value': v} for d, v in month_map.items()]
