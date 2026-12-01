@@ -27,27 +27,7 @@ update pack.instruments set bloomberg_ticker='SPX Index', bloomberg_field='PROF_
 update pack.instruments set bloomberg_ticker='JALSH Index', bloomberg_field='OPER_MARGIN', source='bloomberg', is_active=true where id=186;
 update pack.instruments set bloomberg_ticker='JALSH Index', bloomberg_field='PROF_MARGIN', source='bloomberg', is_active=true where id=187;
 
--- 2) SA Indicators + SA Health Monitor: create as Bloomberg-pulled instruments.
-insert into pack.instruments (category, name, bloomberg_ticker, bloomberg_field, currency, is_active, source, unit)
-values
-  ('SA Indicators', 'JSE VIX (SAVIT40)', 'SAVIT40 Index', 'LAST_PRICE', null, true, 'bloomberg', 'idx'),
-  ('SA Indicators', 'SA CDS 10Y', 'REPSOU CDS USD SR 10Y D14 Corp', 'LAST_PRICE', null, true, 'bloomberg', 'bps'),
-  ('SA Indicators', 'SA CDS 5Y', 'CSOAF1U5 Curncy', 'LAST_PRICE', null, true, 'bloomberg', 'bps'),
-  ('SA Indicators', 'JSE Industrials (JASIN)', 'JASIN Index', 'LAST_PRICE', null, true, 'bloomberg', 'idx'),
-  ('SA Indicators', 'JSE Financials (JFINX)', 'JFINX Index', 'LAST_PRICE', null, true, 'bloomberg', 'idx'),
-  ('SA Indicators', 'JSE Resources (JSARE)', 'JSARE Index', 'LAST_PRICE', null, true, 'bloomberg', 'idx'),
-  ('SA Indicators', 'JSE Forward P/E', 'JALSH Index', 'BEST_PE_RATIO', null, true, 'bloomberg', 'x'),
-  ('SA Indicators', 'S&P 500 Forward P/E', 'SPX Index', 'BEST_PE_RATIO', null, true, 'bloomberg', 'x'),
-  ('SA Indicators', 'JSE Price/Book', 'JALSH Index', 'PX_TO_BOOK_RATIO', null, true, 'bloomberg', 'x'),
-  ('SA Indicators', 'S&P 500 Price/Book', 'SPX Index', 'PX_TO_BOOK_RATIO', null, true, 'bloomberg', 'x'),
-  ('SA Indicators', 'Nikkei Price/Book', 'NKY Index', 'PX_TO_BOOK_RATIO', null, true, 'bloomberg', 'x'),
-  ('SA Indicators', 'USDZAR', 'ZAR Curncy', 'PX_LAST', null, true, 'bloomberg', 'ZAR'),
-  ('SA Indicators', 'ZAR Trade-Weighted Index', 'MSCEZATW Index', 'PX_LAST', null, true, 'bloomberg', 'idx'),
-  ('SA Health Monitor', 'SA Real GDP (YoY %)', 'ZARSGDPY Index', 'LAST_PRICE', null, true, 'bloomberg', '%'),
-  ('SA Health Monitor', 'SA Nominal GDP (YoY %)', 'ZANSGDPY Index', 'LAST_PRICE', null, true, 'bloomberg', '%'),
-  ('SA Health Monitor', 'SA Budget Balance (% GDP)', 'EHBBZA Index', 'LAST_PRICE', null, true, 'bloomberg', '%'),
-  ('SA Health Monitor', 'SA Nominal Government Debt', 'SANDTGLD Index', 'LAST_PRICE', null, true, 'bloomberg', 'ZARm'),
-  ('SA Health Monitor', 'SA Nominal GDP (ZANSDEX)', 'ZANSDEX Index', 'LAST_PRICE', null, true, 'bloomberg', 'ZARm'),
-  ('SA Health Monitor', 'SA Primary Balance (% GDP)', 'GAPBZA Index', 'LAST_PRICE', null, true, 'bloomberg', '%')
-on conflict (category, name, coalesce(bloomberg_ticker, ''), coalesce(currency, ''))
-do update set bloomberg_ticker=excluded.bloomberg_ticker, bloomberg_field=excluded.bloomberg_field, source='bloomberg', is_active=true, unit=excluded.unit;
+-- 2) SA Indicators + SA Health Monitor are created watcher-ready by their own
+--    per-section migrations (economy_sa_migration.sql, economy_health_migration.sql)
+--    as source='manual' + ticker+field, so the app-key loader can seed them while
+--    the watcher still pulls them live. Not duplicated here.

@@ -117,6 +117,33 @@ def seed(name, month_map):
     return True
 
 
+# SA Indicators daily series — sheet "6.2 Data Dump", column index (0=Date) -> name.
+SA_SHEET = '6.2 Data Dump'
+SA_MAP = {
+    1: 'JSE VIX Index', 2: 'SA CDS 10Y', 3: 'SA CDS 5Y',
+    4: 'JSE Industrials', 5: 'JSE Financials', 6: 'JSE Resources',
+    7: 'JSE PE', 8: 'S&P 500 PE', 9: 'JSE P/B', 10: 'S&P 500 P/B', 11: 'Nikkei P/B',
+    12: 'USDZAR', 13: 'ZAR Trade-Weighted Index',
+}
+
+
+def load_sa(wb):
+    if SA_SHEET not in wb.sheetnames:
+        print('  SKIP SA: sheet %r not found' % SA_SHEET)
+        return
+    ws = wb[SA_SHEET]
+    raw = {idx: [] for idx in SA_MAP}
+    for row in ws.iter_rows(min_row=2, values_only=True):
+        d = row[0]
+        if d is None:
+            continue
+        for idx in SA_MAP:
+            if idx < len(row):
+                raw[idx].append((d, row[idx]))
+    for idx, name in SA_MAP.items():
+        seed(name, daily(raw[idx]))
+
+
 def cid(title):
     r = api('GET', '/rest/v1/charts?select=id&title=eq.' + urllib.parse.quote(title))
     return r[0]['id'] if r else None
@@ -228,10 +255,13 @@ def main():
     if d2g:
         seed('US Debt to GDP (%)', d2g)
 
+    print('\nSeeding SA Indicators (daily):')
+    load_sa(wb)
+
     print('\nSnapshots (BCOM YTD, Forward P/E, Total Return):')
     load_snapshots(wb)
 
-    print('\ndone - Economy World Indicators loaded')
+    print('\ndone - Economy World + SA loaded')
 
 
 if __name__ == '__main__':
