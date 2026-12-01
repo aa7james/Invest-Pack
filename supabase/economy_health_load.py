@@ -117,45 +117,42 @@ def read_data():
 
 # ---------- chart building ----------
 def rebuild_charts(prof, prof_asof):
-    # (title, chart_type, [(role, instrument_name)...])  - cat_bar carries image_data instead.
+    PROFILE_TITLE = 'Public Sector Debt Profile (Domestic Bonds Only)'
+    # Display order matches the pack sheet top-to-bottom (chart anchors in
+    # "6.3 SA Health Monitor"): GDP, Budget, Debt/GDP, Primary Balance, Debt Profile,
+    # Ownership. cat_bar carries image_data and has no series (roles = None).
     CHARTS = [
         ('Real vs Nominal GDP', 'value', [
             ('series', 'SA Real GDP Growth'), ('series', 'SA Nominal GDP Growth')]),
         ('SA Budget Balance % GDP', 'bar', [('series', 'SA Budget Balance % GDP')]),
-        ('The Primary Balance (% GDP)', 'value', [('series', 'SA Primary Balance % GDP')]),
         ('Outstanding Debt to GDP Ratio', 'bar', [('series', 'SA Debt-to-GDP Ratio')]),
+        ('The Primary Balance (% GDP)', 'value', [('series', 'SA Primary Balance % GDP')]),
+        (PROFILE_TITLE, 'cat_bar', None),
         ('Historical Government Bond Ownership', 'value', [
             ('series', 'Govt Bonds: Non-residents'), ('series', 'Govt Bonds: Banks'),
             ('series', 'Govt Bonds: Insurers'), ('series', 'Govt Bonds: Local Pension Funds'),
             ('series', 'Govt Bonds: Unit Trusts & Hedge Funds'), ('series', 'Govt Bonds: Other')]),
     ]
-    PROFILE_TITLE = 'Public Sector Debt Profile (Domestic Bonds Only)'
-    titles = {t for t, _, _ in CHARTS} | {PROFILE_TITLE}
+    titles = {t for t, _, _ in CHARTS}
     existing = api('GET', '/rest/v1/charts?select=id,title,pack_order')
     for c in [c for c in existing if c['title'] in titles]:
         api('DELETE', '/rest/v1/charts?id=eq.%d' % c['id'], prefer='return=minimal')
     order = max([c['pack_order'] for c in existing], default=0)
+    img = json.dumps({'asOf': prof_asof, 'unit': 'Rbn', 'rows': prof})
 
     for title, ctype, roles in CHARTS:
         order += 1
-        ins = api('POST', '/rest/v1/charts', prefer='return=representation', body={
-            'title': title, 'chart_type': ctype, 'category': CAT, 'time_range': 'ALL',
-            'in_pack': True, 'pack_order': order,
-        })
+        body = {'title': title, 'chart_type': ctype, 'category': CAT, 'time_range': 'ALL',
+                'in_pack': True, 'pack_order': order}
+        if ctype == 'cat_bar':
+            body['image_data'] = img
+        ins = api('POST', '/rest/v1/charts', prefer='return=representation', body=body)
         cid = ins[0]['id']
-        rows = [{'chart_id': cid, 'instrument_id': iid(nm)[0], 'role': role, 'sort_order': i}
-                for i, (role, nm) in enumerate(roles)]
-        api('POST', '/rest/v1/chart_series', prefer='return=minimal', body=rows)
+        if roles:
+            api('POST', '/rest/v1/chart_series', prefer='return=minimal',
+                body=[{'chart_id': cid, 'instrument_id': iid(nm)[0], 'role': role, 'sort_order': i}
+                      for i, (role, nm) in enumerate(roles)])
         print('  built chart:', title)
-
-    # the debt-profile snapshot (cat_bar, no series, data in image_data)
-    order += 1
-    img = json.dumps({'asOf': prof_asof, 'unit': 'Rbn', 'rows': prof})
-    api('POST', '/rest/v1/charts', prefer='return=minimal', body={
-        'title': PROFILE_TITLE, 'chart_type': 'cat_bar', 'category': CAT, 'time_range': 'ALL',
-        'in_pack': True, 'pack_order': order, 'image_data': img,
-    })
-    print('  built chart:', PROFILE_TITLE, '(%d maturity buckets)' % len(prof))
 
 
 def main():
