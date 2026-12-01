@@ -523,3 +523,14 @@ a { color: var(--accent); }
 
 /* Average readout in a line-chart legend (e.g. JSE Avrg PE) */
 .leg-avg { color: var(--muted, #93a0bd); font-weight: 400; }
+
+/* Data-bar cells (Currencies Performance table) */
+.data-table td.barcell { position: relative; min-width: 76px; padding: 3px 8px; }
+.data-table td.barcell .cell-val { display: inline-block; min-width: 26px; text-align: right; font-weight: 600; font-size: 12px; }
+.data-table td.barcell .cell-val.pos { color: #5fb878; }
+.data-table td.barcell .cell-val.neg { color: #e5674f; }
+.data-table .bar-track { position: relative; display: block; height: 9px; margin-top: 2px; }
+.data-table .bar-zero { position: absolute; left: 50%; top: -1px; bottom: -1px; width: 1px; background: #3a465f; }
+.data-table .bar { position: absolute; top: 0; bottom: 0; border-radius: 1px; }
+.data-table .bar.pos { background: #5fb878; }
+.data-table .bar.neg { background: #e5674f; }

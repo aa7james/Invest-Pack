@@ -158,6 +158,34 @@ def set_image(title, obj):
     print('  snapshot -> %s' % title)
 
 
+def load_currencies(wb):
+    """Currencies Performance table (vs ZAR) from "6.2 Single Data Points":
+    Name + Last Price + MTD/YTD/1/3/5/10/20Y returns, sorted by MTD desc."""
+    sheet = '6.2 Single Data Points'
+    if sheet not in wb.sheetnames:
+        print('  SKIP currencies: sheet missing'); return
+    ws = wb[sheet]
+    g = [list(r) for r in ws.iter_rows(min_row=1, max_row=40, max_col=18, values_only=True)]
+    def pv(r, i):
+        v = r[i] if len(r) > i else None
+        return round(v, 1) if isinstance(v, (int, float)) else None
+    rows = []
+    for r in g:
+        tick = r[1] if len(r) > 1 else None
+        name = r[2] if len(r) > 2 else None
+        if not name or not isinstance(tick, str) or 'Curncy' not in tick:
+            continue
+        last = r[3] if len(r) > 3 else None
+        rows.append([str(name).strip(),
+                     round(last, 2) if isinstance(last, (int, float)) else last,
+                     pv(r, 4), pv(r, 6), pv(r, 8), pv(r, 10), pv(r, 12), pv(r, 14), pv(r, 16)])
+    rows.sort(key=lambda x: (x[2] if x[2] is not None else -999), reverse=True)
+    set_image('Currencies Performance', {
+        'columns': ['Name', 'Last Price', 'MTD', 'YTD', '1 Year', '3 Year', '5 Year', '10 Year', '20 Year'],
+        'rows': rows, 'bars': True, 'barFrom': 2, 'pct': True,
+    })
+
+
 def load_snapshots(wb):
     """BCOM YTD bars + Mag 7 Forward P/E + S&P 500 total-return tables, from the
     '6.1Data Dump Single Data Points' sheet (point-in-time, stored as image_data)."""
@@ -260,6 +288,9 @@ def main():
 
     print('\nSnapshots (BCOM YTD, Forward P/E, Total Return):')
     load_snapshots(wb)
+
+    print('\nSA snapshots (Currencies Performance):')
+    load_currencies(wb)
 
     print('\ndone - Economy World + SA loaded')
 
