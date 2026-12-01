@@ -80,8 +80,11 @@ def iid(name):
     return (r[0]['id'], r[0].get('source')) if r else (None, None)
 
 
-def monthly(pairs):
-    """pairs: list of (date, value) -> OrderedDict 'YYYY-MM-01' -> last value in month."""
+def daily(pairs):
+    """pairs: list of (date, value) -> OrderedDict 'YYYY-MM-DD' -> value, keeping
+    the workbook's full (weekday) daily resolution so daily-native series (yields,
+    indices, VIX, FX) stay daily. Monthly/quarterly series come through as daily
+    forward-filled rows, exactly like the Bloomberg pull and the Excel dump."""
     out = OrderedDict()
     for d, v in pairs:
         if d is None or v is None or v == '':
@@ -90,8 +93,8 @@ def monthly(pairs):
             fv = float(v)
         except (TypeError, ValueError):
             continue
-        ym = '%04d-%02d-01' % (d.year, d.month)
-        out[ym] = fv   # later rows overwrite -> month-end last value
+        iso = '%04d-%02d-%02d' % (d.year, d.month, d.day)
+        out[iso] = fv   # last write wins on a duplicated date
     return out
 
 
@@ -108,7 +111,7 @@ def seed(name, month_map):
     for k in range(0, len(payload), 1000):
         api('POST', '/rest/v1/pack_data?on_conflict=instrument_id,obs_date',
             body=payload[k:k + 1000], prefer='resolution=merge-duplicates,return=minimal')
-    print('  %-32s %5d months  (%s -> %s)' % (
+    print('  %-32s %6d days  (%s -> %s)' % (
         name, len(payload), payload[0]['obs_date'] if payload else '-',
         payload[-1]['obs_date'] if payload else '-'))
     return True
@@ -204,24 +207,24 @@ def main():
         for h, idx in wanted.items():
             raw[h].append((d, row[idx]))
 
-    print('\nSeeding World Indicators:')
-    monthlies = {}
+    print('\nSeeding World Indicators (daily):')
+    dailies = {}
     for header_name, inst_name in WORLD:
         if header_name not in raw:
             print('  SKIP (no column): %s' % inst_name)
             continue
-        m = monthly(raw[header_name])
-        monthlies[inst_name] = m
+        m = daily(raw[header_name])
+        dailies[inst_name] = m
         seed(inst_name, m)
 
     # Computed: US Debt to GDP (%) = Total Debt($m)/1000 / Nominal GDP($bn) * 100
-    debt = monthlies.get('US Total Public Debt ($m)', {})
-    gdp = monthlies.get('US Nominal GDP ($bn)', {})
+    debt = dailies.get('US Total Public Debt ($m)', {})
+    gdp = dailies.get('US Nominal GDP ($bn)', {})
     d2g = OrderedDict()
-    for ym in sorted(set(debt) & set(gdp)):
-        g = gdp[ym]
+    for ds in sorted(set(debt) & set(gdp)):
+        g = gdp[ds]
         if g:
-            d2g[ym] = (debt[ym] / 1000.0) / g * 100.0
+            d2g[ds] = (debt[ds] / 1000.0) / g * 100.0
     if d2g:
         seed('US Debt to GDP (%)', d2g)
 
