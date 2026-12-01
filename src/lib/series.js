@@ -706,28 +706,77 @@ export async function buildZarTwi(usdId, twiId) {
   return { data: pts, keys: [USD, TWI, DIFF], xKey: 'date', zarTwi: { lines: [USD, TWI], area: DIFF } }
 }
 
-// Relative strength of the SA sector indices: the three sector price indices, each
-// rebased to 100 at the *start of the window shown*. Whichever sector climbs above
-// the others has outperformed since that start date; below means it has lagged. The
-// rebasing happens in the chart (SeriesChart) off the visible rows via `rebaseToStart`,
-// so moving the FROM date re-indexes all three lines to the new start — a true
-// from-the-start comparison. We return the raw index levels (full daily resolution,
-// no downsampling) so each window rebases and thins against its own points.
-export async function buildRelativeStrength(indId, finId, resId) {
-  const obs = await fetchObservations([indId, finId, resId], null)
+// Relative strength of the SA sector indices (replicates the pack's Excel chart,
+// "6.2 Data" cols R/S/T + bands X..AC). This builder just returns the three raw index
+// levels over the window; the relative-strength maths happens in `relStrengthTransform`
+// at render time, so it re-indexes to whatever start date is shown. logY, because the
+// bands are reciprocal (log-symmetric) about 1.
+export async function buildRelativeStrength(indId, finId, resId, anchorISO, range) {
+  const from = rangeStart(anchorISO, range)
+  const obs = await fetchObservations([indId, finId, resId], from)
   const mi = new Map((obs.get(indId) || []).map((p) => [p.date, p.value]))
   const mf = new Map((obs.get(finId) || []).map((p) => [p.date, p.value]))
   const mr = new Map((obs.get(resId) || []).map((p) => [p.date, p.value]))
   const dates = Array.from(mi.keys()).filter((d) => mf.has(d) && mr.has(d)
     && mi.get(d) > 0 && mf.get(d) > 0 && mr.get(d) > 0).sort()
+  // Resample to one point per calendar month (the last trading day of each month),
+  // like the pack's Excel chart. The index axis then spaces 1960→today evenly instead
+  // of letting the daily post-2005 era (thousands of points) crush the earlier monthly
+  // history into a sliver on the left.
+  const byMonth = new Map()
+  for (const d of dates) byMonth.set(d.slice(0, 7), d)
+  const monthly = Array.from(byMonth.values())
   const IND = 'Industrials', FIN = 'Financials', RES = 'Resources'
-  const rows = dates.map((date) => ({
+  const rows = monthly.map((date) => ({
     date, [IND]: mi.get(date), [FIN]: mf.get(date), [RES]: mr.get(date),
   }))
   return {
-    data: rows, keys: [IND, FIN, RES], xKey: 'date', logY: true, rebaseToStart: true,
+    data: rows, keys: [IND, FIN, RES], xKey: 'date', logY: true, relStrength: true,
     colors: { [IND]: '#e5674f', [FIN]: '#8a63d2', [RES]: '#35c78a' },
   }
+}
+
+// Turn a window of the three raw sector-index rows into the relative-strength series.
+// Each index is first rebased to its first *visible* value, so the three all start at
+// 1.0 on the shown start date (re-indexing when the window changes). The plotted value
+// is the index ÷ geometric mean of the OTHER two (Excel cols R/S/T). Horizontal bands
+// mark 1·(1±kσ) and the reciprocal 1/(1±kσ) for k = 1,2,3, where σ is the average
+// standard deviation of the index-vs-geomean-of-all-three series (Excel's "Average STDEV").
+export function relStrengthTransform(data, keys) {
+  const [IND, FIN, RES] = keys
+  const base = {}
+  for (const k of keys) {
+    for (const row of data) { if (row[k] > 0) { base[k] = row[k]; break } }
+  }
+  const rows = []
+  const all3 = { [IND]: [], [FIN]: [], [RES]: [] }
+  for (const row of data) {
+    const i = (row[IND] > 0 && base[IND]) ? row[IND] / base[IND] : null
+    const f = (row[FIN] > 0 && base[FIN]) ? row[FIN] / base[FIN] : null
+    const r = (row[RES] > 0 && base[RES]) ? row[RES] / base[RES] : null
+    if (i == null || f == null || r == null) { rows.push({ date: row.date }); continue }
+    rows.push({
+      date: row.date,
+      [IND]: i / Math.sqrt(f * r),
+      [FIN]: f / Math.sqrt(i * r),
+      [RES]: r / Math.sqrt(i * f),
+    })
+    const gAll = Math.cbrt(i * f * r)
+    all3[IND].push(i / gAll); all3[FIN].push(f / gAll); all3[RES].push(r / gAll)
+  }
+  const sd = (arr) => {
+    if (arr.length < 2) return 0
+    const m = arr.reduce((s, v) => s + v, 0) / arr.length
+    return Math.sqrt(arr.reduce((s, v) => s + (v - m) ** 2, 0) / arr.length)
+  }
+  const sigma = (sd(all3[IND]) + sd(all3[FIN]) + sd(all3[RES])) / 3 || 0.0001
+  const refLines = [{ y: 1, color: '#8a97b8' }]
+  const styles = { 1: { color: '#6c7a99', dashed: true }, 2: { color: '#55608a', dotted: true }, 3: { color: '#434d75', dotted: true } }
+  for (const k of [1, 2, 3]) {
+    refLines.push({ y: 1 * (1 + k * sigma), ...styles[k] })
+    refLines.push({ y: 1 / (1 + k * sigma), ...styles[k] })
+  }
+  return { rows, refLines }
 }
 
 // Spread A - B on dates where both exist.

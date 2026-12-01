@@ -9,7 +9,7 @@ import {
   buildCropProgress, buildIqfRatio, buildProxyFeed, buildRolling12,
   buildOemShare, buildHireRolling, buildDailyAvg, buildPerVisitor, buildMacauYtd,
   buildVisitorsStack, buildFeedSellingYoY, buildCorpJunk, buildIndexCommon,
-  buildPeRatio, buildZarTwi, buildRelativeStrength,
+  buildPeRatio, buildZarTwi, buildRelativeStrength, relStrengthTransform,
 } from '../lib/series'
 import { fmtNum } from '../lib/format'
 import { loadCPI, inflationRate } from '../lib/inflation'
@@ -160,7 +160,7 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
           const ind = def.series.find((s) => s.role === 'ind') || def.series[0]
           const fin = def.series.find((s) => s.role === 'fin') || def.series[1]
           const rsc = def.series.find((s) => s.role === 'res') || def.series[2]
-          res = await buildRelativeStrength(ind.instrument_id, fin.instrument_id, rsc.instrument_id)
+          res = await buildRelativeStrength(ind.instrument_id, fin.instrument_id, rsc.instrument_id, anchorISO, range)
         } else if (def.chart_type === 'index_common') {
           const withKeys = keysFor(def.series, instrumentsById)
           res = await buildIndexCommon(withKeys.map((s) => ({ key: s.key, instrumentId: s.instrument_id })))
@@ -248,7 +248,7 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
             if (res.data[i][k] != null) { last[k] = res.data[i][k]; break }
           }
         }
-        setState({ loading: false, data: res.data, keys: res.keys, error: null, last, xKey: res.xKey || 'date', ticks: res.ticks || null, tickLabels: res.tickLabels || null, dual: res.dual || null, stacked: res.stacked || false, bar: res.bar || false, stackedBar: res.stackedBar || false, domainMax: res.domainMax || null, composed: res.composed || null, percent: res.percent || false, refLines: res.refLines || null, logY: res.logY || false, colors: res.colors || null, zarTwi: res.zarTwi || null, rebaseToStart: res.rebaseToStart || false })
+        setState({ loading: false, data: res.data, keys: res.keys, error: null, last, xKey: res.xKey || 'date', ticks: res.ticks || null, tickLabels: res.tickLabels || null, dual: res.dual || null, stacked: res.stacked || false, bar: res.bar || false, stackedBar: res.stackedBar || false, domainMax: res.domainMax || null, composed: res.composed || null, percent: res.percent || false, refLines: res.refLines || null, logY: res.logY || false, colors: res.colors || null, zarTwi: res.zarTwi || null, relStrength: res.relStrength || false })
       } catch (e) {
         if (alive) setState({ loading: false, data: [], keys: [], error: e.message || String(e), last: {} })
       }
@@ -295,23 +295,15 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
     })
   }
 
-  // Relative-strength style charts carry raw index levels at full daily resolution
-  // and ask to be rebased to 100 at the first *visible* point (always — not only
-  // when a window is set), so changing the FROM date re-indexes every line to the
-  // new start. Rebase first, then thin the (possibly long) window so a short span
-  // keeps full detail instead of inheriting a coarse full-history sampling.
-  if (state.rebaseToStart) {
-    const firsts = {}
-    for (const k of state.keys) {
-      for (const row of data) { if (row[k] != null) { firsts[k] = row[k]; break } }
-    }
-    data = data.map((row) => {
-      const r = { date: row.date }
-      for (const k of state.keys) {
-        r[k] = (row[k] != null && firsts[k]) ? (row[k] / firsts[k]) * 100 : null
-      }
-      return r
-    })
+  // Relative-strength chart: `data` is the three raw sector indices over the window.
+  // Turn them into index ÷ geomean-of-other-two, rebased to the first visible point
+  // (so moving the FROM date re-indexes the story), with the ±σ bands. Then thin the
+  // (possibly long, 1960-onward) window so a short span keeps full detail.
+  let relRefLines = null
+  if (state.relStrength) {
+    const t = relStrengthTransform(data, state.keys)
+    data = t.rows
+    relRefLines = t.refLines
     const MAX_PTS = 900
     if (data.length > MAX_PTS) {
       const step = Math.ceil(data.length / MAX_PTS)
@@ -669,6 +661,9 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
     ? [...state.keys.filter((k) => k !== currentKey), currentKey]
     : state.keys
   const dashOf = (r) => (r.dotted ? '2 4' : r.dashed ? '6 5' : undefined)
+  // Relative-strength bands are computed per-window at render time; everything else
+  // carries its reference lines on state.
+  const refLines = relRefLines || state.refLines
 
   return (
     <div>
@@ -694,7 +689,7 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
                 ? (w) => `${(state.tickLabels && state.tickLabels[w]) || 'Week'} · week ${w}`
                 : undefined}
               formatter={(v) => fmtNum(v)} />
-            {state.refLines && state.refLines.map((r, idx) => (
+            {refLines && refLines.map((r, idx) => (
               <ReferenceLine key={`ref-${idx}`} y={r.y} stroke={r.color || '#5a6a8c'}
                 strokeDasharray={dashOf(r)} strokeOpacity={0.8} ifOverflow="extendDomain" />
             ))}
@@ -727,7 +722,7 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
             </span>
           )
         })}
-        {state.refLines && state.refLines.filter((r) => r.label).map((r, idx) => (
+        {refLines && refLines.filter((r) => r.label).map((r, idx) => (
           <span className="leg" key={`rl-${idx}`}>
             <i style={{ background: r.color || '#5a6a8c' }} />
             {r.label}: <strong>{fmtNum(r.y)}</strong>
