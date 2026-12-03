@@ -1,20 +1,26 @@
 # Registers (or re-registers) the Invest-Pack Bloomberg watcher as a Windows
 # scheduled task that runs every minute in the logged-in Bloomberg session.
 # Called by restart_watcher.bat — you don't normally run this by hand.
-param([string]$WatcherDir)
+param(
+  [string]$WatcherDir,
+  [string]$Pythonw   # full path to the CORRECT pythonw.exe (the one with the packages)
+)
 $ErrorActionPreference = 'Stop'
 
 $WatcherDir = ($WatcherDir).TrimEnd('\')
 $script = Join-Path $WatcherDir 'watch_and_run.py'
 if (-not (Test-Path $script)) { Write-Host "Cannot find $script"; exit 2 }
 
-# Find pythonw.exe (no console window) so the scheduled task is silent.
-$pyw = (Get-Command pythonw.exe -ErrorAction SilentlyContinue).Source
+# Use the pythonw.exe we were handed (next to the install folder). Only fall
+# back to a PATH lookup if it wasn't given — never silently grab the Microsoft
+# Store stub, which has none of the watcher's packages installed.
+$pyw = $null
+if ($Pythonw -and (Test-Path $Pythonw)) { $pyw = $Pythonw }
 if (-not $pyw) {
-  $py = (Get-Command python.exe -ErrorAction SilentlyContinue).Source
-  if ($py) { $cand = Join-Path (Split-Path $py) 'pythonw.exe'; if (Test-Path $cand) { $pyw = $cand } }
+  $cand = (Get-Command pythonw.exe -ErrorAction SilentlyContinue).Source
+  if ($cand -and $cand -notmatch 'WindowsApps') { $pyw = $cand }
 }
-if (-not $pyw) { Write-Host 'Could not find pythonw.exe (install Python or add it to PATH).'; exit 3 }
+if (-not $pyw) { Write-Host 'No valid pythonw.exe found. Pass the real one via -Pythonw.'; exit 3 }
 
 $action = New-ScheduledTaskAction -Execute $pyw -Argument ('"{0}"' -f $script) -WorkingDirectory $WatcherDir
 
