@@ -24,21 +24,32 @@ function niceCeil(x) {
   return n * e
 }
 
-const isYear = (v) =>
-  (typeof v === 'string' && /^\s*\d{4}\s*[AEae]?\s*$/.test(v)) ||
-  (typeof v === 'number' && v >= 1990 && v <= 2100)
+// Pull a clean year label (e.g. "2025A", "2027E") out of a header cell — even
+// when it carries extra words like "2025A CAPEX" or "2027E Consensus Capex".
+// Returns null for non-year columns (e.g. "Name", "Market Cap ($'Mn)").
+const yearLabel = (v) => {
+  if (typeof v === 'number' && v >= 1990 && v <= 2100) return String(Math.round(v))
+  if (typeof v !== 'string') return null
+  if (/market cap|^\s*name\s*$/i.test(v)) return null
+  const m = /(\d{4})\s*([AEae])?/.exec(v)
+  if (!m) return null
+  const yr = Number(m[1])
+  if (yr < 1990 || yr > 2100) return null
+  return m[1] + (m[2] ? m[2].toUpperCase() : '')
+}
 
 // Parse a company x year table from a dropped .xlsx (first sheet).
 function parseWorkbook(arrayBuffer) {
   const wb = XLSX.read(arrayBuffer, { type: 'array' })
   const ws = wb.Sheets[wb.SheetNames[0]]
   const rows = XLSX.utils.sheet_to_json(ws, { header: 1, blankrows: false })
-  let hi = rows.findIndex((r) => r.filter(isYear).length >= 3)
+  let hi = rows.findIndex((r) => r.filter((c) => yearLabel(c)).length >= 3)
   if (hi < 0) hi = 0
   const header = rows[hi]
   const yearCols = []
   for (let c = 1; c < header.length; c++) {
-    if (isYear(header[c])) yearCols.push({ c, label: String(header[c]).trim() })
+    const lbl = yearLabel(header[c])
+    if (lbl) yearCols.push({ c, label: lbl })
   }
   const years = yearCols.map((y) => y.label)
   const series = []
