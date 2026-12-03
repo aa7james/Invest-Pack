@@ -31,9 +31,15 @@ $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoi
 $principal = New-ScheduledTaskPrincipal -UserId ('{0}\{1}' -f $env:USERDOMAIN, $env:USERNAME) `
   -LogonType Interactive -RunLevel Limited
 
+# Remove the old/legacy task names if present, so we don't leave duplicates.
+foreach ($old in @('InvestPackRefresh')) {
+  try { Unregister-ScheduledTask -TaskName $old -Confirm:$false -ErrorAction Stop; Write-Host "Removed old task '$old'." } catch {}
+}
+
 Register-ScheduledTask -TaskName 'InvestPackWatcher' -Action $action -Trigger $trigger `
   -Settings $settings -Principal $principal `
   -Description 'Invest-Pack: every minute, check Supabase for a refresh request and pull from Bloomberg.' `
   -Force | Out-Null
 
 Write-Host ("Registered scheduled task 'InvestPackWatcher'  ->  {0}" -f $pyw)
+Write-Host ("  pulling script: {0}" -f $script)
