@@ -54,6 +54,8 @@ body {
 }
 .updated .stamp { font-size: 13px; color: var(--muted); }
 .updated .stamp strong { color: var(--text); }
+.updated .stamp.stamp-bad { color: var(--bad); }
+.updated .stamp.stamp-bad strong { color: var(--bad); }
 
 /* Buttons */
 .btn {

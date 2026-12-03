@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   fetchInstruments, fetchLatestValues, fetchSummary, fetchLatestRequest,
-  queueRefresh, fetchRequestById,
+  queueRefresh, fetchRequestById, fetchWatcherHealth,
 } from './lib/data'
 import { fetchCharts } from './lib/charts'
 import { fmtTimestamp } from './lib/format'
@@ -28,6 +28,7 @@ export default function App() {
   const [latest, setLatest] = useState(new Map())
   const [summary, setSummary] = useState(null)
   const [lastRequest, setLastRequest] = useState(null)
+  const [watcher, setWatcher] = useState(null)
   const [charts, setCharts] = useState([])
 
   const [loading, setLoading] = useState(true)
@@ -67,14 +68,16 @@ export default function App() {
       }
     }
     try {
-      const [insts, lv, sum, req] = await Promise.all([
+      const [insts, lv, sum, req, health] = await Promise.all([
         withRetry(fetchInstruments), withRetry(fetchLatestValues),
         withRetry(fetchSummary), withRetry(fetchLatestRequest),
+        withRetry(fetchWatcherHealth),
       ])
       setInstruments(insts)
       setLatest(lv)
       setSummary(sum)
       setLastRequest(req)
+      setWatcher(health)
     } catch (e) {
       setError(e.message || String(e))
     } finally {
@@ -93,12 +96,32 @@ export default function App() {
     return () => { if (pollTimer.current) clearInterval(pollTimer.current) }
   }, [loadAll])
 
+  // Is the watcher offline? If a request has been sitting 'pending' for more than
+  // ~10 min without being picked up (it's meant to poll every minute), the
+  // scheduled task on the Bloomberg PC isn't running.
+  const watcherStatus = useMemo(() => {
+    if (!watcher) return null
+    const lastRun = watcher.lastRun || null
+    const lastRunISO = lastRun && (lastRun.completed_at || lastRun.started_at)
+    const pendingAt = watcher.oldestPending?.requested_at
+      ? new Date(watcher.oldestPending.requested_at).getTime() : null
+    const offline = pendingAt != null && Date.now() - pendingAt > 10 * 60 * 1000
+    return { lastRun, lastRunISO, offline }
+  }, [watcher])
+  const watcherOffline = watcherStatus?.offline || false
+  const watcherLastRunISO = watcherStatus?.lastRunISO || null
+
   const onRefresh = useCallback(async (mode) => {
     setRefreshing(true)
     setBanner({ kind: 'info', text: 'Queuing refresh request…' })
     try {
       const req = await queueRefresh(mode)
-      setBanner({ kind: 'info', text: `Refresh queued (request #${req.id}). Waiting for the Bloomberg watcher…` })
+      if (watcherOffline) {
+        // Be honest up front: queuing works, but nothing will process it.
+        setBanner({ kind: 'bad', text: `Queued request #${req.id}, but the Bloomberg watcher looks offline${watcherLastRunISO ? ` (last ran ${fmtTimestamp(watcherLastRunISO)})` : ''}. On the Bloomberg PC, run watcher\\restart_watcher.bat, then click "Reload view".` })
+      } else {
+        setBanner({ kind: 'info', text: `Refresh queued (request #${req.id}). Waiting for the Bloomberg watcher…` })
+      }
       const startedAt = Date.now()
       if (pollTimer.current) clearInterval(pollTimer.current)
       pollTimer.current = setInterval(async () => {
@@ -115,7 +138,13 @@ export default function App() {
           } else if (Date.now() - startedAt > POLL_TIMEOUT_MS) {
             clearInterval(pollTimer.current); setRefreshing(false)
             await loadAll()
-            setBanner({ kind: 'warn', text: `Request #${req.id} is taking longer than usual. It'll finish in the background — click "Reload view" in a minute to see the latest data.` })
+            // Distinguish "slow pull" from "nobody's home": if it was never even
+            // picked up (started_at still null), the watcher isn't running.
+            if (!r.started_at) {
+              setBanner({ kind: 'bad', text: `Request #${req.id} was never picked up — the Bloomberg watcher isn't running on the Terminal PC. On that PC, run watcher\\restart_watcher.bat, then click "Reload view".` })
+            } else {
+              setBanner({ kind: 'warn', text: `Request #${req.id} is taking longer than usual. It'll finish in the background — click "Reload view" in a minute to see the latest data.` })
+            }
           }
         } catch (e) {
           clearInterval(pollTimer.current); setRefreshing(false)
@@ -126,7 +155,7 @@ export default function App() {
       setRefreshing(false)
       setBanner({ kind: 'bad', text: `Could not queue refresh: ${e.message || e}` })
     }
-  }, [loadAll])
+  }, [loadAll, watcherOffline, watcherLastRunISO])
 
   const instrumentsById = useMemo(() => {
     const m = new Map()
@@ -139,7 +168,18 @@ export default function App() {
     [instruments],
   )
 
-  const anchorISO = summary?.date_max || null
+  // Anchor for date-range presets ("5Y", "10Y", …) and every chart's default
+  // window. It must be the latest ACTUAL date, never a future forecast: some
+  // series (e.g. SA Primary Balance % GDP) legitimately carry Treasury forecasts
+  // out to 2031. If the anchor were allowed to sit in the future, "5Y" would be
+  // "2031 − 5y = 2026", pushing the whole window past the real data and blanking
+  // the charts out. Cap it at today; forecast points still plot (right edge open).
+  const anchorISO = useMemo(() => {
+    const raw = summary?.date_max || null
+    if (!raw) return null
+    const today = new Date().toISOString().slice(0, 10)
+    return raw > today ? today : raw // ISO date strings compare lexicographically
+  }, [summary])
 
   // A chart's category: its own, else the first series' instrument category.
   const catOf = useCallback((c) => {
@@ -163,6 +203,15 @@ export default function App() {
         </div>
         <div className="updated">
           <div className="stamp">Data last updated: <strong>{fmtTimestamp(summary?.last_updated)}</strong></div>
+          {watcherStatus && (
+            <div className={`stamp ${watcherStatus.offline ? 'stamp-bad' : ''}`}>
+              Bloomberg watcher:{' '}
+              {watcherStatus.lastRunISO
+                ? <>last ran <strong>{fmtTimestamp(watcherStatus.lastRunISO)}</strong></>
+                : <strong>never run</strong>}
+              {watcherStatus.offline && <> — looks offline, start it on the Bloomberg&nbsp;PC</>}
+            </div>
+          )}
           <div className="btn-row">
             <button className="btn ghost" onClick={loadAll} disabled={loading}>Reload view</button>
             <button className="btn ghost" onClick={downloadMonth} disabled={downloading}>
