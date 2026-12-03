@@ -9,7 +9,7 @@ import {
   buildCropProgress, buildIqfRatio, buildProxyFeed, buildRolling12,
   buildOemShare, buildHireRolling, buildDailyAvg, buildPerVisitor, buildMacauYtd,
   buildVisitorsStack, buildFeedSellingYoY, buildCorpJunk, buildIndexCommon,
-  buildPeRatio, buildZarTwi, buildRelativeStrength, relStrengthTransform,
+  buildPeRatio, buildZarTwi, buildRelativeStrength, relStrengthTransform, decimate,
 } from '../lib/series'
 import { fmtNum } from '../lib/format'
 import { loadCPI, inflationRate } from '../lib/inflation'
@@ -320,6 +320,15 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
       if (thinned[thinned.length - 1] !== data[data.length - 1]) thinned.push(data[data.length - 1])
       data = thinned
     }
+  }
+
+  // Thin for DISPLAY only, and only now — after the date window has been applied.
+  // Builders return full detail, so a short window (e.g. 3 months) keeps every
+  // point instead of a straight line through two; a full-history view is capped
+  // so Recharts stays smooth. (Relative-strength already thinned itself above, so
+  // it's under the cap here and untouched.)
+  if (state.xKey === 'date' && data.length > 1500) {
+    data = decimate(data, 1500)
   }
 
   // Legend values should reflect what's actually plotted: the last point in the

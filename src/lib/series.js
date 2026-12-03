@@ -60,8 +60,10 @@ export async function fetchObservations(instrumentIds, fromISO) {
   return out
 }
 
-// Decimate a sorted array to at most `max` points (keeps first & last).
-function downsample(points, max = 800) {
+// Decimate a sorted array to at most `max` points (keeps first & last). Used by
+// SeriesChart for DISPLAY only — applied AFTER the date window is chosen, so a
+// short window keeps every point and only a long one is thinned.
+export function decimate(points, max = 1500) {
   if (points.length <= max) return points
   const step = points.length / max
   const out = []
@@ -70,6 +72,13 @@ function downsample(points, max = 800) {
   if (out[out.length - 1] !== last) out.push(last)
   return out
 }
+
+// Builders used to decimate their output here, over the FULL history. That
+// starved short windows: zooming to 3 months just clipped an already-thinned
+// line down to a couple of points. They now return full detail and SeriesChart
+// thins after the window is applied. This stays an identity pass-through so all
+// existing call sites keep working without change.
+function downsample(points) { return points }
 
 // Build a Recharts-ready dataset.
 //   series: [{ key, instrumentId }]  (for 'value' mode)
