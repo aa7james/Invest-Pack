@@ -288,7 +288,8 @@ function PackItem({ chart, instrumentsById, anchorISO, onChanged, eager, drag, e
               )}
             </div>
           ) : (manualInstrument || seasonalManual) ? (
-            <ManualDataEntry instrument={manualInstrument || seasonalManual} onAdded={() => setReloadKey((k) => k + 1)} />
+            <ManualDataEntry instrument={manualInstrument || seasonalManual} chart={chart}
+              onAdded={() => setReloadKey((k) => k + 1)} onChanged={onChanged} />
           ) : null}
         </>
       )}

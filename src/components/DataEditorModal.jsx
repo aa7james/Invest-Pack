@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import { fetchManualSeries, addManualDataPoints, deleteManualDataPoints } from '../lib/data'
 import { clearObsCache } from '../lib/series'
+import { updateChart } from '../lib/charts'
 
 // Pop-up editor for a manual series: add / remove / change rows, then Save.
-export default function DataEditorModal({ instrument, onClose, onSaved }) {
+// When a `chart` is passed, also offers a Source link saved to the chart.
+export default function DataEditorModal({ instrument, chart, onClose, onSaved, onChanged }) {
   const [rows, setRows] = useState([])          // {obs_date, value} newest first
   const [origDates, setOrigDates] = useState(new Set())
+  const [link, setLink] = useState((chart && chart.source_url) || '')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState(null)
@@ -47,9 +50,11 @@ export default function DataEditorModal({ instrument, onClose, onSaved }) {
       await addManualDataPoints(instrument.id, valid)
       const removed = [...origDates].filter((d) => !seen.has(d))
       if (removed.length) await deleteManualDataPoints(instrument.id, removed)
+      if (chart) await updateChart(chart.id, { source_url: link.trim() || null })
       clearObsCache()
       setMsg({ kind: 'good', text: `Saved ${valid.length} rows${removed.length ? `, removed ${removed.length}` : ''}.` })
       onSaved && onSaved()
+      onChanged && onChanged()
       setTimeout(onClose, 500)
     } catch (e) {
       setMsg({ kind: 'bad', text: `Save failed: ${e.message || e}` })
@@ -65,6 +70,16 @@ export default function DataEditorModal({ instrument, onClose, onSaved }) {
           <h3>Edit data — {instrument.name}{instrument.unit ? ` (${instrument.unit})` : ''}</h3>
           <button className="btn small ghost" onClick={onClose}>Close</button>
         </div>
+
+        {chart && (
+          <div className="editor-link">
+            <span className="manual-label">Source link</span>
+            <input className="input" style={{ marginBottom: 0, flex: 1, minWidth: 200 }}
+              placeholder="Paste the source URL (saved when you click Save)"
+              value={link} onChange={(e) => setLink(e.target.value)} />
+            {link.trim() && <a className="manual-link" href={link.trim()} target="_blank" rel="noreferrer">Open ↗</a>}
+          </div>
+        )}
 
         {loading ? (
           <div className="center">Loading…</div>
