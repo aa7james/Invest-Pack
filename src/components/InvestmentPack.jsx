@@ -8,6 +8,7 @@ import StackedBarPanel from './StackedBarPanel'
 import YtdBarPanel from './YtdBarPanel'
 import TablePanel from './TablePanel'
 import CategoryBarPanel from './CategoryBarPanel'
+import CategoryTableEditor from './CategoryTableEditor'
 import Lazy from './Lazy'
 import { updateChart } from '../lib/charts'
 import { getAxis, saveAxis } from '../lib/axisPrefs'
@@ -15,11 +16,6 @@ import { getAxis, saveAxis } from '../lib/axisPrefs'
 // Preferred section order; anything else falls to the end alphabetically.
 const CAT_ORDER = ['Chemicals', 'Energy', 'Metals', 'Soft Commodities', 'Chicken', 'Gaming', 'Manheim',
   'World Indicators', 'SA Indicators', 'SA Health Monitor']
-
-// Sections whose data is loaded from a workbook (not typed in the app). Their
-// instruments use source='manual' only so the loader may write them, so we hide
-// the hand-entry "Edit data" UI for these.
-const DATA_FED_CATS = new Set(['World Indicators', 'SA Indicators', 'SA Health Monitor'])
 
 // Chart types whose x-axis is month-of-year or week-of-season rather than a real
 // date, so a "from/to date" window doesn't apply — those get Y-axis limits only.
@@ -140,6 +136,7 @@ function PackItem({ chart, instrumentsById, anchorISO, onChanged, eager, drag, e
   const [reloadKey, setReloadKey] = useState(0)
   const [cropOpen, setCropOpen] = useState(false)
   const [multiOpen, setMultiOpen] = useState(false)
+  const [catEditOpen, setCatEditOpen] = useState(false)
   const [axis, setAxis] = useState(() => getAxis(chart.id))
   const [axisOpen, setAxisOpen] = useState(false)
   const ref = useRef(null)
@@ -149,10 +146,13 @@ function PackItem({ chart, instrumentsById, anchorISO, onChanged, eager, drag, e
   // editable in two places. Data-fed sections (Economy) use the 'manual' source
   // only as a write channel for the workbook loader — they're not hand-entered,
   // so they never show the manual-entry UI.
-  const dataFed = DATA_FED_CATS.has(chart.category)
-  const manualSeries = dataFed ? [] : (chart.series || [])
+  // Hand-entered series = source 'manual' with NO Bloomberg ticker. In the Economy
+  // sections the Bloomberg-wired instruments are also tagged 'manual' (so the loader
+  // can seed them) but they carry a ticker, so they stay non-editable; the genuinely
+  // hand-maintained ones (bond-ownership shares) have no ticker and get an editor.
+  const manualSeries = (chart.series || [])
     .map((s) => instrumentsById.get(s.instrument_id))
-    .filter((inst) => inst && inst.source === 'manual')
+    .filter((inst) => inst && inst.source === 'manual' && !inst.bloomberg_ticker)
   const ownedManual = manualSeries.filter((inst) => editorOwner.get(inst.id) === chart.id)
   const manualInstrument = ownedManual[0]
 
@@ -215,7 +215,19 @@ function PackItem({ chart, instrumentsById, anchorISO, onChanged, eager, drag, e
       ) : chart.chart_type === 'table' ? (
         <TablePanel chart={chart} />
       ) : chart.chart_type === 'cat_bar' ? (
-        <CategoryBarPanel chart={chart} height={axis.height || 420} />
+        <>
+          <CategoryBarPanel chart={chart} height={axis.height || 420} />
+          <div className="manual-entry no-print">
+            <div className="manual-row">
+              <span className="manual-label">Monthly table · paste the maturity + value columns from Excel</span>
+              <button className="btn small" onClick={() => setCatEditOpen(true)}>✎ Edit data</button>
+            </div>
+            {catEditOpen && (
+              <CategoryTableEditor chart={chart} onClose={() => setCatEditOpen(false)}
+                onSaved={() => setReloadKey((k) => k + 1)} onChanged={onChanged} />
+            )}
+          </div>
+        </>
       ) : chart.chart_type === 'stacked_bar' ? (
         <>
           {axisOpen && (
