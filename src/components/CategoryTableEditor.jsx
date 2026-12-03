@@ -27,6 +27,7 @@ export default function CategoryTableEditor({ chart, onClose, onSaved, onChanged
   const [asOf, setAsOf] = useState(cur.asOf || '')
   const [unit, setUnit] = useState(cur.unit || 'Rbn')
   const [text, setText] = useState((cur.rows || []).map((r) => `${r.label}\t${r.value}`).join('\n'))
+  const [link, setLink] = useState(chart.source_url || '')
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState(null)
 
@@ -40,6 +41,7 @@ export default function CategoryTableEditor({ chart, onClose, onSaved, onChanged
     try {
       await updateChart(chart.id, {
         image_data: JSON.stringify({ asOf: asOf || null, unit: unit || null, rows: parsed }),
+        source_url: link.trim() || null,
       })
       setMsg({ kind: 'ok', text: `Saved ${parsed.length} rows.` })
       if (onSaved) onSaved()
@@ -68,6 +70,14 @@ export default function CategoryTableEditor({ chart, onClose, onSaved, onChanged
             <input className="input" style={{ marginLeft: 8, marginBottom: 0, width: 80 }}
               value={unit} onChange={(e) => setUnit(e.target.value)} />
           </label>
+        </div>
+
+        <div className="editor-link">
+          <span className="manual-label">Source link</span>
+          <input className="input" style={{ marginBottom: 0, flex: 1, minWidth: 200 }}
+            placeholder="Paste the source URL (saved when you click Save)"
+            value={link} onChange={(e) => setLink(e.target.value)} />
+          {link.trim() && <a className="manual-link" href={link.trim()} target="_blank" rel="noreferrer">Open ↗</a>}
         </div>
 
         <p className="muted small" style={{ margin: '6px 2px' }}>

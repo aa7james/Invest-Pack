@@ -288,6 +288,11 @@ function PackItem({ chart, instrumentsById, anchorISO, onChanged, eager, drag, e
           ) : null}
         </>
       )}
+      {chart.source_url && chart.chart_type !== 'image' && (
+        <div className="chart-source">
+          <a className="manual-link" href={chart.source_url} target="_blank" rel="noreferrer">Source ↗</a>
+        </div>
+      )}
       <textarea className="annotation" placeholder="Add a comment for the pack…"
         value={note} onChange={(e) => setNote(e.target.value)} onBlur={saveNote} />
     </div>

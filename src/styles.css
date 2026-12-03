@@ -54,6 +54,7 @@ body {
 }
 .updated .stamp { font-size: 13px; color: var(--muted); }
 .updated .stamp strong { color: var(--text); }
+.chart-source { margin: 6px 2px 0; font-size: 12px; }
 .updated .stamp.stamp-bad { color: var(--bad); }
 .updated .stamp.stamp-bad strong { color: var(--bad); }
 
