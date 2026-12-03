@@ -136,7 +136,21 @@ export default function App() {
           setLastRequest(r)
           if (r.status === 'done') {
             clearInterval(pollTimer.current); setRefreshing(false)
-            setBanner({ kind: 'good', text: `Refresh complete — ${r.rows_written ?? 0} rows written.` })
+            // The watcher can't always fill rows_written (it logs the count to
+            // stderr), so it often comes back null and showing "0 rows" made a
+            // successful refresh look like it did nothing. Pull the real count
+            // out of the saved log instead, and never claim "0".
+            let n = r.rows_written
+            if (n == null && r.message) {
+              const m = /(\d+)\s+datapoints? written/i.exec(r.message)
+              if (m) n = Number(m[1])
+            }
+            setBanner({
+              kind: 'good',
+              text: n != null
+                ? `Refresh complete — ${n} data point${n === 1 ? '' : 's'} updated.`
+                : 'Refresh complete — data updated.',
+            })
             await loadAll()
           } else if (r.status === 'error') {
             clearInterval(pollTimer.current); setRefreshing(false)
