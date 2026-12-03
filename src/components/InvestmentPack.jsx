@@ -19,7 +19,7 @@ const CAT_ORDER = ['Chemicals', 'Energy', 'Metals', 'Soft Commodities', 'Chicken
 
 // Chart types whose x-axis is month-of-year or week-of-season rather than a real
 // date, so a "from/to date" window doesn't apply — those get Y-axis limits only.
-const NON_DATE_X = new Set(['seasonal', 'macau_ytd', 'crop_progress', 'iqf_ratio', 'iqf_ratio_lag'])
+const NON_DATE_X = new Set(['seasonal', 'macau_ytd', 'crop_progress', 'iqf_ratio', 'iqf_ratio_lag', 'cat_bar'])
 
 // Every graph can be adjusted except pasted-image panels (which have no axes).
 const AXIS_CAPABLE = (t) => t !== 'image'
@@ -216,7 +216,11 @@ function PackItem({ chart, instrumentsById, anchorISO, onChanged, eager, drag, e
         <TablePanel chart={chart} />
       ) : chart.chart_type === 'cat_bar' ? (
         <>
-          <CategoryBarPanel chart={chart} height={axis.height || 420} />
+          {axisOpen && (
+            <AxisControls chart={chart} xKind="none" axis={axis} setAxis={setAxis} />
+          )}
+          <CategoryBarPanel chart={chart} height={axis.height || 420}
+            yMin={axis.y_min} yMax={axis.y_max} />
           <div className="manual-entry no-print">
             <div className="manual-row">
               <span className="manual-label">Monthly table · paste the maturity + value columns from Excel</span>

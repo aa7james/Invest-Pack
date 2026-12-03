@@ -8,7 +8,7 @@ import { fmtNum } from '../lib/format'
 //   { asOf, unit, rows: [{ label, value }] }
 // Order is preserved (e.g. the government debt profile by maturity year), unlike the
 // YTD-bar panel which sorts by value. One colour; negatives render red.
-export default function CategoryBarPanel({ chart, height = 420 }) {
+export default function CategoryBarPanel({ chart, height = 420, yMin, yMax }) {
   const t = useMemo(() => {
     try { return chart.image_data ? JSON.parse(chart.image_data) : null } catch { return null }
   }, [chart.image_data])
@@ -18,6 +18,10 @@ export default function CategoryBarPanel({ chart, height = 420 }) {
   }
   const unit = t.unit || ''
   const data = t.rows.map((r) => ({ label: r.label, value: r.value }))
+  const nOr = (v) => (v === '' || v == null || Number.isNaN(Number(v)) ? null : Number(v))
+  const yLo = nOr(yMin)
+  const yHi = nOr(yMax)
+  const yDomain = [yLo == null ? 'auto' : yLo, yHi == null ? 'auto' : yHi]
 
   return (
     <div>
@@ -29,6 +33,7 @@ export default function CategoryBarPanel({ chart, height = 420 }) {
             <XAxis dataKey="label" tick={{ fill: '#93a0bd', fontSize: 10 }} stroke="#2a3550"
               angle={-45} textAnchor="end" interval={0} height={48} />
             <YAxis tick={{ fill: '#93a0bd', fontSize: 11 }} stroke="#2a3550"
+              domain={yDomain} allowDataOverflow={yLo != null || yHi != null}
               tickFormatter={(v) => fmtNum(v)} width={70} />
             <Tooltip
               contentStyle={{ background: '#171e2e', border: '1px solid #2a3550', borderRadius: 8, fontSize: 12 }}
