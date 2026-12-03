@@ -345,9 +345,12 @@ export default function InvestmentPack({
   }, [packCharts, instrumentsById])
 
   // Local working order (so drag feels instant); re-sync when the data changes.
+  // The key includes each chart's updated_at (bumped on every save) as well as
+  // its id, so editing a chart's CONTENT — source link, table data, annotation —
+  // re-syncs the shown objects too, not only adding/removing/reordering charts.
   const [order, setOrder] = useState(packCharts)
-  const idsKey = packCharts.map((c) => c.id).join(',')
-  useEffect(() => { setOrder(packCharts) }, [idsKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const syncKey = packCharts.map((c) => `${c.id}:${c.updated_at || ''}`).join(',')
+  useEffect(() => { setOrder(packCharts) }, [syncKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [collapsed, setCollapsed] = useState({}) // {cat: true} = collapsed. Default = collapsed.
   const [eager, setEager] = useState(false)      // force-render all charts (for PDF)
