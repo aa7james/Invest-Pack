@@ -96,16 +96,22 @@ export default function App() {
     return () => { if (pollTimer.current) clearInterval(pollTimer.current) }
   }, [loadAll])
 
-  // Is the watcher offline? If a request has been sitting 'pending' for more than
-  // ~10 min without being picked up (it's meant to poll every minute), the
-  // scheduled task on the Bloomberg PC isn't running.
+  // Is the watcher offline? Only if there's a request that's been waiting a while
+  // AND the watcher hasn't processed anything recently. A backlog that's actively
+  // draining (it ran in the last ~10 min) is NOT offline — it's catching up. We
+  // judge "ran recently" by the last request it actually picked up (started_at),
+  // since the scheduled task leaves no trace on the minutes the queue is empty.
   const watcherStatus = useMemo(() => {
     if (!watcher) return null
+    const now = Date.now()
     const lastRun = watcher.lastRun || null
     const lastRunISO = lastRun && (lastRun.completed_at || lastRun.started_at)
-    const pendingAt = watcher.oldestPending?.requested_at
+    const lastStartMs = lastRun?.started_at ? new Date(lastRun.started_at).getTime() : null
+    const pendingMs = watcher.oldestPending?.requested_at
       ? new Date(watcher.oldestPending.requested_at).getTime() : null
-    const offline = pendingAt != null && Date.now() - pendingAt > 10 * 60 * 1000
+    const hasStuckWaiting = pendingMs != null && now - pendingMs > 10 * 60 * 1000
+    const runStale = lastStartMs == null || now - lastStartMs > 10 * 60 * 1000
+    const offline = hasStuckWaiting && runStale
     return { lastRun, lastRunISO, offline }
   }, [watcher])
   const watcherOffline = watcherStatus?.offline || false
