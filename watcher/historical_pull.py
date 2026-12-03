@@ -57,7 +57,13 @@ def load_active_instruments(sb):
 
 
 def find_last_date(sb):
-    rows = (sb.table("pack_data").select("obs_date").order("obs_date", desc=True).limit(1).execute()).data or []
+    # Latest ACTUAL data point. Ignore future-dated rows: some Economy series
+    # carry Treasury forecasts out to 2031, which would otherwise make the
+    # "last date" sit years in the future and collapse the backfill window after
+    # a long outage (min(last+1, today-45) would always clamp to today-45).
+    today = date.today().isoformat()
+    rows = (sb.table("pack_data").select("obs_date").lte("obs_date", today)
+            .order("obs_date", desc=True).limit(1).execute()).data or []
     return date.fromisoformat(rows[0]["obs_date"]) if rows else None
 
 
