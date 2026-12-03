@@ -198,6 +198,15 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
             { instrumentId: sa.instrument_id }, { instrumentId: world.instrument_id },
             anchorISO, range,
           )
+        } else if (def.chart_type === 'ratio_bar') {
+          // a / b as a percentage, drawn as bars (e.g. Debt ÷ GDP ×100).
+          const a = def.series.find((s) => s.role === 'spread_a') || def.series[0]
+          const b = def.series.find((s) => s.role === 'spread_b') || def.series[1]
+          res = await buildRatioSeries(
+            { instrumentId: a.instrument_id }, { instrumentId: b.instrument_id },
+            anchorISO, range, def.ratio_label || 'Debt-to-GDP', 100,
+          )
+          res = { ...res, bar: true }
         } else if (def.chart_type === 'ratio') {
           const a = def.series.find((s) => s.role === 'spread_a')
           const b = def.series.find((s) => s.role === 'spread_b')

@@ -656,13 +656,13 @@ export async function buildCornCompare(sa, world, anchorISO, range, factor = 0.3
 }
 
 // Ratio A / B on dates where both exist (e.g. Platinum/Gold).
-export async function buildRatioSeries(a, b, anchorISO, range, label) {
+export async function buildRatioSeries(a, b, anchorISO, range, label, scale = 1) {
   const from = rangeStart(anchorISO, range)
   const obs = await fetchObservations([a.instrumentId, b.instrumentId], from)
   const ma = new Map((obs.get(a.instrumentId) || []).map((p) => [p.date, p.value]))
   const mb = new Map((obs.get(b.instrumentId) || []).map((p) => [p.date, p.value]))
   const dates = Array.from(ma.keys()).filter((d) => mb.has(d) && mb.get(d)).sort()
-  let pts = dates.map((date) => ({ date, [label]: ma.get(date) / mb.get(date) }))
+  let pts = dates.map((date) => ({ date, [label]: (ma.get(date) / mb.get(date)) * scale }))
   pts = downsample(pts)
   return { data: pts, keys: [label] }
 }

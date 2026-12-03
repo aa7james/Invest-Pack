@@ -86,7 +86,8 @@ def read_data():
         'SA Real GDP Growth': col(0, 1),
         'SA Nominal GDP Growth': col(0, 2),
         'SA Budget Balance % GDP': col(4, 5),
-        'SA Debt-to-GDP Ratio': col(7, 10, 100.0),   # K is a ratio -> percent
+        'SA Nominal Government Debt': col(7, 8),      # I: debt level (Rm)
+        'SA Nominal GDP Level': col(7, 9),            # J: nominal GDP level (Rm)
         'SA Primary Balance % GDP': col(12, 13),
     }
 
@@ -125,7 +126,8 @@ def rebuild_charts(prof, prof_asof):
         ('Real vs Nominal GDP', 'value', [
             ('series', 'SA Real GDP Growth'), ('series', 'SA Nominal GDP Growth')]),
         ('SA Budget Balance % GDP', 'bar', [('series', 'SA Budget Balance % GDP')]),
-        ('Outstanding Debt to GDP Ratio', 'bar', [('series', 'SA Debt-to-GDP Ratio')]),
+        ('Outstanding Debt to GDP Ratio', 'ratio_bar', [
+            ('spread_a', 'SA Nominal Government Debt'), ('spread_b', 'SA Nominal GDP Level')]),
         ('The Primary Balance (% GDP)', 'value', [('series', 'SA Primary Balance % GDP')]),
         (PROFILE_TITLE, 'cat_bar', None),
         ('Historical Government Bond Ownership', 'value', [
