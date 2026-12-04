@@ -25,13 +25,11 @@ export function rangeStart(anchorISO, range) {
 const _obsCache = new Map()
 export function clearObsCache() { _obsCache.clear() }
 
-async function fetchOneInstrument(id, fromISO) {
-  const key = `${id}|${fromISO || 'all'}`
-  if (_obsCache.has(key)) return _obsCache.get(key)
-  const pts = []
-  const PAGE = 1000
-  let offset = 0
-  while (true) {
+// One page of a series, retried a few times on transient errors (Supabase free
+// tier can 500/timeout while it wakes from idle). Without this, a single
+// momentary blip leaves one chart broken while the rest load fine.
+async function fetchPage(id, fromISO, offset, PAGE) {
+  for (let attempt = 0; ; attempt++) {
     let q = supabase
       .from('pack_data')
       .select('obs_date, value')
@@ -40,7 +38,22 @@ async function fetchOneInstrument(id, fromISO) {
       .range(offset, offset + PAGE - 1)
     if (fromISO) q = q.gte('obs_date', fromISO)
     const { data, error } = await q
-    if (error) throw error
+    if (!error) return data
+    const msg = error.message || String(error)
+    const transient = /timeout|fetch|network|load failed|50[0234]|rate/i.test(msg)
+    if (attempt >= 3 || !transient) throw error
+    await new Promise((r) => setTimeout(r, 400 * (attempt + 1)))
+  }
+}
+
+async function fetchOneInstrument(id, fromISO) {
+  const key = `${id}|${fromISO || 'all'}`
+  if (_obsCache.has(key)) return _obsCache.get(key)
+  const pts = []
+  const PAGE = 1000
+  let offset = 0
+  while (true) {
+    const data = await fetchPage(id, fromISO, offset, PAGE)
     if (!data || data.length === 0) break
     for (const row of data) pts.push({ date: row.obs_date, value: row.value })
     if (data.length < PAGE) break
