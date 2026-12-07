@@ -138,7 +138,6 @@ function PackItem({ chart, instrumentsById, anchorISO, onChanged, eager, drag, e
   const [multiOpen, setMultiOpen] = useState(false)
   const [catEditOpen, setCatEditOpen] = useState(false)
   const [axis, setAxis] = useState(() => getAxis(chart.id))
-  const [axisOpen, setAxisOpen] = useState(false)
   const ref = useRef(null)
 
   // Only the chart that "owns" a manual series (its first value chart) shows the
@@ -177,10 +176,6 @@ function PackItem({ chart, instrumentsById, anchorISO, onChanged, eager, drag, e
     if (note === (chart.annotation || '')) return
     try { await updateChart(chart.id, { annotation: note }) } catch { /* non-fatal */ }
   }
-  async function removeFromPack() {
-    await updateChart(chart.id, { in_pack: false })
-    onChanged()
-  }
 
   return (
     <div
@@ -199,13 +194,6 @@ function PackItem({ chart, instrumentsById, anchorISO, onChanged, eager, drag, e
         >
           ⠿ drag
         </span>
-        <div className="card-actions">
-          {AXIS_CAPABLE(chart.chart_type) && (
-            <button className={`btn small ghost ${axisOpen ? 'on' : ''}`} onClick={() => setAxisOpen((v) => !v)}
-              title="Resize this chart and set its date range / y-axis min-max">⚙ Adjust</button>
-          )}
-          <button className="btn small ghost" onClick={removeFromPack}>Remove</button>
-        </div>
       </div>
       <h3>{chart.title}</h3>
       {chart.chart_type === 'image' ? (
@@ -216,7 +204,7 @@ function PackItem({ chart, instrumentsById, anchorISO, onChanged, eager, drag, e
         <TablePanel chart={chart} />
       ) : chart.chart_type === 'cat_bar' ? (
         <>
-          {axisOpen && (
+          {AXIS_CAPABLE(chart.chart_type) && (
             <AxisControls chart={chart} xKind="none" axis={axis} setAxis={setAxis} />
           )}
           <CategoryBarPanel chart={chart} height={axis.height || 420}
@@ -234,7 +222,7 @@ function PackItem({ chart, instrumentsById, anchorISO, onChanged, eager, drag, e
         </>
       ) : chart.chart_type === 'stacked_bar' ? (
         <>
-          {axisOpen && (
+          {AXIS_CAPABLE(chart.chart_type) && (
             <AxisControls chart={chart} xKind="year" axis={axis} setAxis={setAxis} />
           )}
           <StackedBarPanel chart={chart} onSaved={onChanged}
@@ -242,7 +230,7 @@ function PackItem({ chart, instrumentsById, anchorISO, onChanged, eager, drag, e
         </>
       ) : (
         <>
-          {axisOpen && (
+          {AXIS_CAPABLE(chart.chart_type) && (
             <AxisControls chart={chart} xKind={xKindFor(chart.chart_type)} axis={axis} setAxis={setAxis} anchorISO={anchorISO} />
           )}
           <Lazy height={axis.height || 420} eager={eager}>
