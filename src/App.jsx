@@ -16,9 +16,13 @@ const POLL_TIMEOUT_MS = 240000 // 4 min — the watcher checks every ~1 min, the
 const TABS = [
   { key: 'pack', label: 'Drivers' },
   { key: 'economy', label: 'Economy' },
+  { key: 'fixedincome', label: 'Fixed Income' },
   { key: 'builder', label: 'Chart Builder' },
   { key: 'mycharts', label: 'My Charts' },
 ]
+
+// External Fixed Income dashboard embedded in its own tab (for now just the link).
+const FIXED_INCOME_URL = 'https://fixed-income-dashboard-gamma.vercel.app/?tab=Investment%20Pack'
 
 // Economy sub-section categories — shown on their own Economy tab, not in Drivers.
 const ECONOMY_CATS = ['World Indicators', 'SA Indicators', 'SA Health Monitor']
@@ -278,6 +282,15 @@ export default function App() {
           {tab === 'economy' && (
             <InvestmentPack charts={charts} instrumentsById={instrumentsById}
               anchorISO={anchorISO} onChanged={reloadCharts} include={ECONOMY_CATS} title="Economy" />
+          )}
+          {tab === 'fixedincome' && (
+            <div className="embed-tab no-print">
+              <div className="embed-bar">
+                <span className="muted">Fixed Income Dashboard</span>
+                <a className="btn small ghost" href={FIXED_INCOME_URL} target="_blank" rel="noreferrer">Open in new tab ↗</a>
+              </div>
+              <iframe className="embed-frame" src={FIXED_INCOME_URL} title="Fixed Income Dashboard" />
+            </div>
           )}
         </>
       )}

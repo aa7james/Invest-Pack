@@ -257,6 +257,11 @@ a { color: var(--accent); }
 .chart-legend .leg strong { color: var(--text); }
 .chart-legend .leg i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 
+/* Embedded external dashboard (Fixed Income tab) */
+.embed-tab { display: flex; flex-direction: column; gap: 10px; }
+.embed-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.embed-frame { width: 100%; height: calc(100vh - 220px); min-height: 600px; border: 1px solid var(--border, #2a3550); border-radius: 10px; background: #fff; }
+
 /* My Charts grid */
 .chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 16px; }
 @media (max-width: 560px) { .chart-grid { grid-template-columns: 1fr; } }
