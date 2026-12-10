@@ -19,7 +19,7 @@ const CAT_ORDER = ['Chemicals', 'Energy', 'Metals', 'Soft Commodities', 'Chicken
 
 // Chart types whose x-axis is month-of-year or week-of-season rather than a real
 // date, so a "from/to date" window doesn't apply — those get Y-axis limits only.
-const NON_DATE_X = new Set(['seasonal', 'macau_ytd', 'crop_progress', 'iqf_ratio', 'iqf_ratio_lag', 'cat_bar'])
+const NON_DATE_X = new Set(['seasonal', 'crop_progress', 'iqf_ratio', 'iqf_ratio_lag', 'cat_bar'])
 
 // Every graph can be adjusted except pasted-image panels (which have no axes).
 const AXIS_CAPABLE = (t) => t !== 'image'
