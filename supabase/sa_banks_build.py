@@ -198,6 +198,31 @@ def load_bubble(wb):
     disp = {'ABSA': 'Absa', 'CAPITEC': 'Capitec', 'FIRSTRAND': 'FirstRand',
             'INVESTEC': 'Investec', 'NEDBANK': 'Nedbank', 'STANDARD BANK': 'Standard Bank'}
     prior_g = existing_g()
+
+    # g = forward EPS growth = next-year EPS / this-year EPS - 1. The static sheet
+    # stacks several blocks keyed by the same bank names; the block whose g-column
+    # (col D) header is BEST_EPS_NXT_YR holds that ratio as a decimal (0.08 = 8%).
+    # Capture it per bank and show it as a percent, to sit alongside ROE. (The
+    # other block's col D is the trailing EPS_GROWTH, which is NOT what we want.)
+    fwd_g = {}
+    g_forward = False
+    for row in st:
+        c3 = row[3] if len(row) > 3 else None
+        if isinstance(c3, str):
+            u = c3.strip().upper()
+            if u == 'EPS_GROWTH':
+                g_forward = False
+            elif u.startswith('BEST_EPS'):
+                g_forward = True
+        name = row[0]
+        if g_forward and isinstance(name, str) and name.strip().upper() in disp:
+            try:
+                v = float(row[3])
+                if abs(v) < 5:  # a growth ratio (~ -1..+2), not an EPS level
+                    fwd_g[disp[name.strip().upper()]] = round(v * 100, 2)
+            except (TypeError, ValueError, IndexError):
+                pass
+
     pts = []
     seen = set()
     for row in st:
@@ -211,11 +236,8 @@ def load_bubble(wb):
             pb, roe = float(row[2]), float(row[4])  # P/B (col C) and ROE (col E), pulled
         except (TypeError, ValueError, IndexError):
             continue
-        try:
-            g = round(float(row[3]), 2)             # g = EPS_GROWTH (col D), pulled
-        except (TypeError, ValueError, IndexError):
-            g = prior_g.get(label, 0)               # fall back to any manual override
         seen.add(label)
+        g = fwd_g.get(label, prior_g.get(label, 0))  # forward EPS growth %, else manual
         pts.append({'name': label, 'roe': round(roe, 2),
                     'g': g, 'pb': round(pb, 2),
                     'color': BANK_COLOR[label]})
