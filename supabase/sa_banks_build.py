@@ -178,10 +178,25 @@ def load_timeseries(wb):
     seed('SA Prime Rate (SABROR)', [(r[0], r[50]) for r in rows if len(r) > 50])
 
 
+def existing_g():
+    """g is a manual analyst input set on the dashboard, not a pulled figure.
+    Preserve whatever the user has already typed across rebuilds."""
+    try:
+        rows = api('GET', '/rest/v1/charts?select=image_data&category=eq.SA%20Banks'
+                   '&chart_type=eq.bubble') or []
+        for r in rows:
+            if r.get('image_data'):
+                return {p['name']: p.get('g', 0) for p in json.loads(r['image_data'])}
+    except Exception:
+        pass
+    return {}
+
+
 def load_bubble(wb):
     st = wb.get_sheet_by_name(SHEET_STATIC).to_python()
     disp = {'ABSA': 'Absa', 'CAPITEC': 'Capitec', 'FIRSTRAND': 'FirstRand',
             'INVESTEC': 'Investec', 'NEDBANK': 'Nedbank', 'STANDARD BANK': 'Standard Bank'}
+    prior_g = existing_g()
     pts = []
     seen = set()
     for row in st:
@@ -192,12 +207,13 @@ def load_bubble(wb):
         if label in seen:
             continue
         try:
-            pb, g, roe = float(row[2]), float(row[3]), float(row[4])
+            pb, roe = float(row[2]), float(row[4])  # P/B, ROE pulled; g is manual
         except (TypeError, ValueError, IndexError):
             continue
         seen.add(label)
-        pts.append({'name': label, 'roe': round(roe, 2), 'g': round(g * 100, 2),
-                    'pb': round(pb, 2), 'color': BANK_COLOR[label]})
+        pts.append({'name': label, 'roe': round(roe, 2),
+                    'g': prior_g.get(label, 0), 'pb': round(pb, 2),
+                    'color': BANK_COLOR[label]})
     return pts
 
 
