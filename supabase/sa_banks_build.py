@@ -109,13 +109,7 @@ def seed(name, pairs):
     return True
 
 
-def chain_total_return(pairs):
-    """Bloomberg CUMULATIVE_TOT_RETURN_GROSS_DVDS is anchored to the query's
-    start date, and the workbook's anchor jumps mid-series (e.g. all six banks
-    reset on 2026-06-29). Rebuild one continuous series: chain daily returns
-    into a wealth index, bridge any reset day (impossible 1-day move) as flat,
-    then re-express as cumulative % from the first point (so the chart's
-    geometric rebase stays correct)."""
+def _clean_pairs(pairs):
     clean = []
     for d, v in pairs:
         if d is None or v is None or v == '' or (isinstance(v, str) and 'N/A' in v):
@@ -125,12 +119,36 @@ def chain_total_return(pairs):
         except (TypeError, ValueError):
             continue
     clean.sort(key=lambda x: iso(x[0]))
+    return clean
+
+
+def find_reset_dates(series_list):
+    """Bloomberg CUMULATIVE_TOT_RETURN_GROSS_DVDS is anchored to the query's
+    start date, and the workbook's anchor jumps mid-series for ALL banks on the
+    same day (e.g. 2026-06-29). Find each date where a majority of the banks
+    show an impossible 1-day move -> that is an anchor reset, not real returns."""
+    cnt = {}
+    for clean in series_list:
+        prev = None
+        for d, cum in clean:
+            if prev is not None:
+                ratio = (1.0 + cum / 100.0) / (1.0 + prev[1] / 100.0)
+                if ratio < 0.75 or ratio > 1.33:  # > ~30% in a day = not real
+                    cnt[iso(d)] = cnt.get(iso(d), 0) + 1
+            prev = (d, cum)
+    need = max(2, len(series_list) // 2)  # majority of the group
+    return {k for k, n in cnt.items() if n >= need}
+
+
+def chain_total_return(clean, reset_dates):
+    """Chain daily returns into a wealth index, bridging the shared reset dates
+    flat, then re-express as cumulative % from the first point (so the chart's
+    geometric rebase stays correct)."""
     out, wealth, prev = [], 1.0, None
     for d, cum in clean:
         if prev is not None:
-            ratio = (1.0 + cum / 100.0) / (1.0 + prev / 100.0)
-            if ratio < 0.5 or ratio > 2.0:  # reset day / bad tick -> bridge flat
-                ratio = 1.0
+            ratio = 1.0 if iso(d) in reset_dates else \
+                (1.0 + cum / 100.0) / (1.0 + prev / 100.0)
             wealth *= ratio
         prev = cum
         out.append((d, (wealth - 1.0) * 100.0))
@@ -141,12 +159,19 @@ def load_timeseries(wb):
     ts = wb.get_sheet_by_name(SHEET_TS).to_python()
     rows = ts[7:]  # data starts row 8 (0-based index 7)
     for metric, base in METRICS:
+        tr_clean = None
+        if metric == 'Total Return':
+            tr_clean = [_clean_pairs([(r[0], r[base + bi]) for r in rows
+                        if base + bi < len(r)]) for bi in range(len(BANKS))]
+            resets = find_reset_dates(tr_clean)
+            print('  TR anchor-reset dates bridged: %s' % (sorted(resets) or 'none'))
         for bi, bank in enumerate(BANKS):
             col = base + bi
             name = '%s %s' % (bank, metric)
-            pairs = [(r[0], r[col]) for r in rows if col < len(r)]
             if metric == 'Total Return':
-                pairs = chain_total_return(pairs)
+                pairs = chain_total_return(tr_clean[bi], resets)
+            else:
+                pairs = [(r[0], r[col]) for r in rows if col < len(r)]
             seed(name, pairs)
     # SA 10Y (col 49) and Prime (col 50)
     seed('SA 10Y Bond Yield',      [(r[0], r[49]) for r in rows if len(r) > 49])
