@@ -179,8 +179,9 @@ def load_timeseries(wb):
 
 
 def existing_g():
-    """g is a manual analyst input set on the dashboard, not a pulled figure.
-    Preserve whatever the user has already typed across rebuilds."""
+    """g is now pulled from the workbook (EPS_GROWTH, col D). This only supplies a
+    fallback for any bank missing that value — any manual override typed on the
+    dashboard is preserved for that case."""
     try:
         rows = api('GET', '/rest/v1/charts?select=image_data&category=eq.SA%20Banks'
                    '&chart_type=eq.bubble') or []
@@ -207,12 +208,16 @@ def load_bubble(wb):
         if label in seen:
             continue
         try:
-            pb, roe = float(row[2]), float(row[4])  # P/B, ROE pulled; g is manual
+            pb, roe = float(row[2]), float(row[4])  # P/B (col C) and ROE (col E), pulled
         except (TypeError, ValueError, IndexError):
             continue
+        try:
+            g = round(float(row[3]), 2)             # g = EPS_GROWTH (col D), pulled
+        except (TypeError, ValueError, IndexError):
+            g = prior_g.get(label, 0)               # fall back to any manual override
         seen.add(label)
         pts.append({'name': label, 'roe': round(roe, 2),
-                    'g': prior_g.get(label, 0), 'pb': round(pb, 2),
+                    'g': g, 'pb': round(pb, 2),
                     'color': BANK_COLOR[label]})
     return pts
 

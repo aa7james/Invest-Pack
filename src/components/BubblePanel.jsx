@@ -7,8 +7,9 @@ import { updateChart } from '../lib/charts'
 
 // ROE (y) vs growth g (x), bubble size = P/B. Point-in-time snapshot stored on
 // the chart as image_data JSON: [{ name, roe, g, pb, color }].
-// ROE and P/B are pulled from the workbook; g is a number the user types in and
-// is plotted on the x-axis as-is. Faithful rebuild of the pack's "SA BANKS" bubble.
+// ROE, P/B and g are all pulled from the workbook (g = Bloomberg EPS_GROWTH);
+// g stays editable here as a manual override. Faithful rebuild of the pack's
+// "SA BANKS" bubble.
 export default function BubblePanel({ chart, height = 460 }) {
   const initial = useMemo(() => {
     try { return JSON.parse(chart.image_data || '[]') } catch { return [] }
@@ -122,7 +123,7 @@ export default function BubblePanel({ chart, height = 460 }) {
         ))}
       </div>
       <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-        Bubble size = P/B (also shown next to each bank). ROE and P/B are pulled; g is set manually — click “Edit growth (g)”.
+        Bubble size = P/B (also shown next to each bank). ROE, P/B and g (EPS growth) are pulled from Bloomberg; you can override g with “Edit growth (g)”.
         {msg && <span style={{ marginLeft: 8, color: msg.startsWith('Could') ? '#ff6b6b' : '#5fd08a' }}>{msg}</span>}
       </div>
     </div>
