@@ -858,6 +858,65 @@ export function relStrengthTransform(data, keys) {
   return { rows, refLines }
 }
 
+// SA Banks valuation bubble — ROE (y) vs forward EPS growth g (x), bubble size =
+// P/B — computed LIVE from the daily Bloomberg feed so it auto-updates on every
+// refresh (no manual entry). For each bank we read the latest value of four
+// fields and derive g from the two EPS estimates:
+//   ROE = RETURN_COM_EQY,  P/B = PX_TO_BOOK_RATIO,
+//   g   = BEST_EPS_NXT_YR / EEPS_CURR_YR - 1   (shown as a percent).
+// Instruments are resolved by (bloomberg_ticker, bloomberg_field) at runtime, so
+// nothing is hard-coded to an id. Returns null if the feed does not yet carry all
+// four fields for every bank, so the panel can fall back to its stored snapshot.
+const BANK_BUBBLE = [
+  { name: 'Absa',          ticker: 'ABG SJ Equity', color: '#FF3333' },
+  { name: 'Capitec',       ticker: 'CPI SJ Equity', color: '#FF8C00' },
+  { name: 'FirstRand',     ticker: 'FSR SJ Equity', color: '#FFFF00' },
+  { name: 'Investec',      ticker: 'INL SJ Equity', color: '#AAAAAA' },
+  { name: 'Nedbank',       ticker: 'NED SJ Equity', color: '#33CC33' },
+  { name: 'Standard Bank', ticker: 'SBK SJ Equity', color: '#3399FF' },
+]
+const BUBBLE_FIELDS = ['RETURN_COM_EQY', 'PX_TO_BOOK_RATIO', 'EEPS_CURR_YR', 'BEST_EPS_NXT_YR']
+
+export async function buildBankBubble() {
+  const tickers = BANK_BUBBLE.map((b) => b.ticker)
+  const { data: insts, error } = await supabase
+    .from('instruments')
+    .select('id, bloomberg_ticker, bloomberg_field')
+    .in('bloomberg_ticker', tickers)
+    .in('bloomberg_field', BUBBLE_FIELDS)
+  if (error || !insts || !insts.length) return null
+
+  const idOf = new Map()
+  for (const r of insts) idOf.set(`${r.bloomberg_ticker}|${r.bloomberg_field}`, r.id)
+
+  // Only the latest value of each field is needed; a ~2-year window is plenty to
+  // catch the most recent print even for an infrequently-updated estimate.
+  const from = new Date(); from.setFullYear(from.getFullYear() - 2)
+  const ids = insts.map((r) => r.id)
+  const obs = await fetchObservations(ids, from.toISOString().slice(0, 10))
+  const latest = (id) => {
+    const pts = obs.get(id) || []
+    for (let i = pts.length - 1; i >= 0; i--) if (pts[i].value != null) return pts[i].value
+    return null
+  }
+
+  const pts = []
+  for (const b of BANK_BUBBLE) {
+    const roe = latest(idOf.get(`${b.ticker}|RETURN_COM_EQY`))
+    const pb = latest(idOf.get(`${b.ticker}|PX_TO_BOOK_RATIO`))
+    const cur = latest(idOf.get(`${b.ticker}|EEPS_CURR_YR`))
+    const nxt = latest(idOf.get(`${b.ticker}|BEST_EPS_NXT_YR`))
+    if (roe == null || pb == null || !cur || nxt == null) return null  // incomplete -> snapshot
+    pts.push({
+      name: b.name, color: b.color,
+      roe: Math.round(roe * 100) / 100,
+      pb: Math.round(pb * 100) / 100,
+      g: Math.round((nxt / cur - 1) * 10000) / 100,
+    })
+  }
+  return pts
+}
+
 // Spread A - B on dates where both exist.
 export async function buildSpreadSeries(a, b, anchorISO, range, label) {
   const from = rangeStart(anchorISO, range)
