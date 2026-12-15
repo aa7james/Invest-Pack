@@ -37,13 +37,17 @@ logging.basicConfig(level=logging.INFO,
 log = logging.getLogger("category_backfill")
 
 
-def load_instruments(sb, categories):
+def load_instruments(sb, categories, only_fields=None):
     rows = (sb.table("instruments")
             .select("id, name, bloomberg_ticker, bloomberg_field, currency, category")
             .eq("is_active", True).in_("category", categories).execute()).data or []
     out = [{"id": r["id"], "name": r["name"], "ticker": r["bloomberg_ticker"],
             "field": r["bloomberg_field"], "currency": r.get("currency")}
            for r in rows if r.get("bloomberg_ticker") and r.get("bloomberg_field")]
+    if only_fields:
+        want = {f.upper() for f in only_fields}
+        out = [i for i in out if (i["field"] or "").upper() in want]
+        log.info("Field filter %s -> %s instrument(s).", sorted(want), len(out))
     log.info("Loaded %s instrument(s) in %s.", len(out), categories)
     return out
 
@@ -127,6 +131,9 @@ def upsert(sb, points):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--category", action="append", required=True)
+    ap.add_argument("--field", action="append", default=None,
+                    help="Only back-fill instruments with these Bloomberg field(s). "
+                         "Repeatable. Omit to back-fill the whole category.")
     ap.add_argument("--from", dest="from_date", default="2001-01-01")
     ap.add_argument("--to", dest="to_date", default=None)
     args = ap.parse_args()
@@ -135,7 +142,7 @@ def main():
     sb = create_client(SUPABASE_URL, SUPABASE_KEY).schema("pack")
     from_date = date.fromisoformat(args.from_date)
     to_date = date.fromisoformat(args.to_date) if args.to_date else date.today()
-    instruments = load_instruments(sb, args.category)
+    instruments = load_instruments(sb, args.category, args.field)
     if not instruments:
         log.error("No active instruments in %s. Aborting.", args.category); sys.exit(1)
     session, service = start_session()
