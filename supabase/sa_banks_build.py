@@ -109,6 +109,34 @@ def seed(name, pairs):
     return True
 
 
+def chain_total_return(pairs):
+    """Bloomberg CUMULATIVE_TOT_RETURN_GROSS_DVDS is anchored to the query's
+    start date, and the workbook's anchor jumps mid-series (e.g. all six banks
+    reset on 2026-06-29). Rebuild one continuous series: chain daily returns
+    into a wealth index, bridge any reset day (impossible 1-day move) as flat,
+    then re-express as cumulative % from the first point (so the chart's
+    geometric rebase stays correct)."""
+    clean = []
+    for d, v in pairs:
+        if d is None or v is None or v == '' or (isinstance(v, str) and 'N/A' in v):
+            continue
+        try:
+            clean.append((d, float(v)))
+        except (TypeError, ValueError):
+            continue
+    clean.sort(key=lambda x: iso(x[0]))
+    out, wealth, prev = [], 1.0, None
+    for d, cum in clean:
+        if prev is not None:
+            ratio = (1.0 + cum / 100.0) / (1.0 + prev / 100.0)
+            if ratio < 0.5 or ratio > 2.0:  # reset day / bad tick -> bridge flat
+                ratio = 1.0
+            wealth *= ratio
+        prev = cum
+        out.append((d, (wealth - 1.0) * 100.0))
+    return out
+
+
 def load_timeseries(wb):
     ts = wb.get_sheet_by_name(SHEET_TS).to_python()
     rows = ts[7:]  # data starts row 8 (0-based index 7)
@@ -117,6 +145,8 @@ def load_timeseries(wb):
             col = base + bi
             name = '%s %s' % (bank, metric)
             pairs = [(r[0], r[col]) for r in rows if col < len(r)]
+            if metric == 'Total Return':
+                pairs = chain_total_return(pairs)
             seed(name, pairs)
     # SA 10Y (col 49) and Prime (col 50)
     seed('SA 10Y Bond Yield',      [(r[0], r[49]) for r in rows if len(r) > 49])
