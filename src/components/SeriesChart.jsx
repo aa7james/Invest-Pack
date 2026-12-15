@@ -10,7 +10,7 @@ import {
   buildOemShare, buildHireRolling, buildDailyAvg, buildPerVisitor, buildMacauYtd,
   buildVisitorsStack, buildFeedSellingYoY, buildCorpJunk, buildIndexCommon,
   buildPeRatio, buildZarTwi, buildRelativeStrength, relStrengthTransform, decimate,
-  buildYieldPrime, buildTotalReturn,
+  buildYieldPrime, buildTotalReturn, rangeStart,
 } from '../lib/series'
 import { fmtNum } from '../lib/format'
 import { loadCPI, inflationRate } from '../lib/inflation'
@@ -286,9 +286,17 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
   const yMinV = yMin === '' || yMin == null || Number.isNaN(Number(yMin)) ? null : Number(yMin)
   const yMaxV = yMax === '' || yMax == null || Number.isNaN(Number(yMax)) ? null : Number(yMax)
   const yHasOverride = yMinV != null || yMaxV != null
-  const useXFilter = state.xKey === 'date' && (xMinV || xMaxV)
+  // total_return builds its full history; when the user hasn't set a window,
+  // fall back to the chart's own configured range so the default view stays
+  // readable — the 5Y/10Y/ALL buttons and a FROM date can still reach all the
+  // way back, because the re-anchor below rebases each line to the first visible
+  // date.
+  const trDefaultMin = (def.chart_type === 'total_return' && !xMinV && !xMaxV)
+    ? rangeStart(anchorISO, range) : null
+  const effXMinV = xMinV || trDefaultMin
+  const useXFilter = state.xKey === 'date' && (effXMinV || xMaxV)
   let data = useXFilter
-    ? state.data.filter((r) => (!xMinV || r.date >= xMinV) && (!xMaxV || r.date <= xMaxV))
+    ? state.data.filter((r) => (!effXMinV || r.date >= effXMinV) && (!xMaxV || r.date <= xMaxV))
     : state.data
   if (!data.length) return <div className="chart-msg" style={{ height }}>No data in the chosen date range.</div>
 

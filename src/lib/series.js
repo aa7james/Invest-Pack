@@ -167,7 +167,11 @@ export async function buildYieldPrime(sa10yId, primeId, anchorISO, range) {
 // A straight subtraction would be wrong — Bloomberg's cumulative field already
 // compounds — so we rebase on the wealth ratio instead.
 export async function buildTotalReturn(series, anchorISO, range) {
-  const base = await buildValueSeries(series, anchorISO, range)
+  // Always build the FULL history so the chart's date-range controls (5Y, 10Y,
+  // a FROM date) can actually reach back — SeriesChart re-anchors each line to
+  // 0% at the first visible date, so the shown window decides the base, not this
+  // build. (`range` is intentionally ignored here for that reason.)
+  const base = await buildValueSeries(series, anchorISO, 'ALL')
   const bases = {}
   for (const k of base.keys) {
     for (const row of base.data) {
