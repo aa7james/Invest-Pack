@@ -199,29 +199,38 @@ def load_bubble(wb):
             'INVESTEC': 'Investec', 'NEDBANK': 'Nedbank', 'STANDARD BANK': 'Standard Bank'}
     prior_g = existing_g()
 
-    # g = forward EPS growth = next-year EPS / this-year EPS - 1. The static sheet
-    # stacks several blocks keyed by the same bank names; the block whose g-column
-    # (col D) header is BEST_EPS_NXT_YR holds that ratio as a decimal (0.08 = 8%).
-    # Capture it per bank and show it as a percent, to sit alongside ROE. (The
-    # other block's col D is the trailing EPS_GROWTH, which is NOT what we want.)
-    fwd_g = {}
-    g_forward = False
+    # g = forward EPS growth = BEST_EPS_NXT_YR / EEPS_CURR_YR - 1, shown as a
+    # percent (to sit alongside ROE). Computed straight from those two Bloomberg
+    # columns in the static sheet. That block lists the banks positionally (no
+    # name in col A), in the same order as the first block, so capture that order.
+    order = []
     for row in st:
-        c3 = row[3] if len(row) > 3 else None
-        if isinstance(c3, str):
-            u = c3.strip().upper()
-            if u == 'EPS_GROWTH':
-                g_forward = False
-            elif u.startswith('BEST_EPS'):
-                g_forward = True
-        name = row[0]
-        if g_forward and isinstance(name, str) and name.strip().upper() in disp:
+        n = row[0]
+        if isinstance(n, str) and n.strip().upper() in disp:
+            lab = disp[n.strip().upper()]
+            if lab not in order:
+                order.append(lab)
+
+    fwd_g = {}
+    hdr = curr_col = next_col = None
+    for i, row in enumerate(st):
+        up = [c.strip().upper() if isinstance(c, str) else '' for c in row]
+        if 'EEPS_CURR_YR' in up and 'BEST_EPS_NXT_YR' in up:
+            hdr, curr_col, next_col = i, up.index('EEPS_CURR_YR'), up.index('BEST_EPS_NXT_YR')
+            break
+    if hdr is not None:
+        eps = []
+        for row in st[hdr + 1:]:
             try:
-                v = float(row[3])
-                if abs(v) < 5:  # a growth ratio (~ -1..+2), not an EPS level
-                    fwd_g[disp[name.strip().upper()]] = round(v * 100, 2)
+                cv, nv = float(row[curr_col]), float(row[next_col])
             except (TypeError, ValueError, IndexError):
-                pass
+                continue  # skip the friendly-label row and any blanks
+            eps.append((cv, nv))
+            if len(eps) >= len(order):
+                break
+        for lab, (cv, nv) in zip(order, eps):
+            if cv:
+                fwd_g[lab] = round((nv / cv - 1) * 100, 2)
 
     pts = []
     seen = set()
