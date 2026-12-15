@@ -7,6 +7,7 @@ import ImagePanel from './ImagePanel'
 import StackedBarPanel from './StackedBarPanel'
 import YtdBarPanel from './YtdBarPanel'
 import TablePanel from './TablePanel'
+import BubblePanel from './BubblePanel'
 import CategoryBarPanel from './CategoryBarPanel'
 import CategoryTableEditor from './CategoryTableEditor'
 import Lazy from './Lazy'
@@ -14,7 +15,8 @@ import { updateChart } from '../lib/charts'
 import { getAxis, saveAxis } from '../lib/axisPrefs'
 
 // Preferred section order; anything else falls to the end alphabetically.
-const CAT_ORDER = ['Chemicals', 'Energy', 'Metals', 'Soft Commodities', 'Chicken', 'Gaming', 'Manheim',
+const CAT_ORDER = ['SA Banks', 'Bank Indices', 'SA Equities', 'Universe Check', 'Naspers', 'Hold Cos',
+  'Chemicals', 'Energy', 'Metals', 'Soft Commodities', 'Chicken', 'Gaming', 'Manheim',
   'World Indicators', 'SA Indicators', 'SA Health Monitor']
 
 // Chart types whose x-axis is month-of-year or week-of-season rather than a real
@@ -202,6 +204,8 @@ function PackItem({ chart, instrumentsById, anchorISO, onChanged, eager, drag, e
         <YtdBarPanel chart={chart} height={axis.height || 560} />
       ) : chart.chart_type === 'table' ? (
         <TablePanel chart={chart} />
+      ) : chart.chart_type === 'bubble' ? (
+        <BubblePanel chart={chart} height={axis.height || 460} />
       ) : chart.chart_type === 'cat_bar' ? (
         <>
           {AXIS_CAPABLE(chart.chart_type) && (

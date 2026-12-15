@@ -140,6 +140,52 @@ export async function buildValueSeries(series, anchorISO, range) {
   return { data, keys: series.map((s) => s.key) }
 }
 
+// SA 10Y bond yield (line) vs Prime rate (filled area) on one % axis. Both
+// forward-filled so the stepped policy rate reads as a continuous shaded band
+// under the daily bond-yield line. Returns a `composed` spec for SeriesChart.
+export async function buildYieldPrime(sa10yId, primeId, anchorISO, range) {
+  const yieldKey = 'SA 10Y Bond Yield'
+  const primeKey = 'SA Prime Rate (SABROR)'
+  const base = await buildValueSeries(
+    [{ key: yieldKey, instrumentId: sa10yId }, { key: primeKey, instrumentId: primeId }],
+    anchorISO, range,
+  )
+  return {
+    data: base.data,
+    keys: [primeKey, yieldKey],
+    composed: [
+      { key: primeKey, kind: 'area', color: '#2f6fd0' },
+      { key: yieldKey, kind: 'line', color: '#ffffff' },
+    ],
+    percent: true,
+  }
+}
+
+// Bloomberg cumulative total return (gross dividends), in %, geometrically
+// re-anchored to each series' first value in the shown range:
+//   r_t = ((1 + s_t/100) / (1 + s_base/100) − 1) × 100
+// A straight subtraction would be wrong — Bloomberg's cumulative field already
+// compounds — so we rebase on the wealth ratio instead.
+export async function buildTotalReturn(series, anchorISO, range) {
+  const base = await buildValueSeries(series, anchorISO, range)
+  const bases = {}
+  for (const k of base.keys) {
+    for (const row of base.data) {
+      if (row[k] != null) { bases[k] = row[k]; break }
+    }
+  }
+  const data = base.data.map((row) => {
+    const r = { date: row.date }
+    for (const k of base.keys) {
+      r[k] = (row[k] != null && bases[k] != null)
+        ? ((1 + row[k] / 100) / (1 + bases[k] / 100) - 1) * 100
+        : null
+    }
+    return r
+  })
+  return { data, keys: base.keys }
+}
+
 // Like buildValueSeries but rebases each series to 100 at its first value in range.
 export async function buildIndexedSeries(series, anchorISO, range) {
   const base = await buildValueSeries(series, anchorISO, range)

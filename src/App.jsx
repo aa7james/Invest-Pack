@@ -14,6 +14,7 @@ const POLL_MS = 3000
 const POLL_TIMEOUT_MS = 240000 // 4 min — the watcher checks every ~1 min, then the pull runs
 
 const TABS = [
+  { key: 'equities', label: 'Equities' },
   { key: 'pack', label: 'Drivers' },
   { key: 'economy', label: 'Economy' },
   { key: 'fixedincome', label: 'Fixed Income' },
@@ -26,6 +27,10 @@ const FIXED_INCOME_URL = 'https://fixed-income-dashboard-gamma.vercel.app/?tab=I
 
 // Economy sub-section categories — shown on their own Economy tab, not in Drivers.
 const ECONOMY_CATS = ['World Indicators', 'SA Indicators', 'SA Health Monitor']
+
+// Equities sub-section categories — shown on their own Equities tab (before
+// Drivers in the pack order), and kept out of the Drivers tab.
+const EQUITIES_CATS = ['SA Banks', 'Bank Indices', 'SA Equities', 'Universe Check', 'Naspers', 'Hold Cos']
 
 export default function App() {
   const [instruments, setInstruments] = useState([])
@@ -215,8 +220,9 @@ export default function App() {
 
   const inPack = charts.filter((c) => c.in_pack)
   const economyCount = inPack.filter((c) => ECONOMY_CATS.includes(catOf(c))).length
-  const packCount = inPack.length - economyCount
-  const tabCount = { pack: packCount, economy: economyCount }
+  const equitiesCount = inPack.filter((c) => EQUITIES_CATS.includes(catOf(c))).length
+  const packCount = inPack.length - economyCount - equitiesCount
+  const tabCount = { pack: packCount, economy: economyCount, equities: equitiesCount }
 
   return (
     <div className="app">
@@ -275,9 +281,13 @@ export default function App() {
             <MyCharts charts={charts} instrumentsById={instrumentsById}
               anchorISO={anchorISO} onChanged={reloadCharts} />
           )}
+          {tab === 'equities' && (
+            <InvestmentPack charts={charts} instrumentsById={instrumentsById}
+              anchorISO={anchorISO} onChanged={reloadCharts} include={EQUITIES_CATS} title="Equities" />
+          )}
           {tab === 'pack' && (
             <InvestmentPack charts={charts} instrumentsById={instrumentsById}
-              anchorISO={anchorISO} onChanged={reloadCharts} exclude={ECONOMY_CATS} />
+              anchorISO={anchorISO} onChanged={reloadCharts} exclude={[...ECONOMY_CATS, ...EQUITIES_CATS]} />
           )}
           {tab === 'economy' && (
             <InvestmentPack charts={charts} instrumentsById={instrumentsById}

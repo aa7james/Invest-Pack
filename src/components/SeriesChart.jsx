@@ -10,6 +10,7 @@ import {
   buildOemShare, buildHireRolling, buildDailyAvg, buildPerVisitor, buildMacauYtd,
   buildVisitorsStack, buildFeedSellingYoY, buildCorpJunk, buildIndexCommon,
   buildPeRatio, buildZarTwi, buildRelativeStrength, relStrengthTransform, decimate,
+  buildYieldPrime, buildTotalReturn,
 } from '../lib/series'
 import { fmtNum } from '../lib/format'
 import { loadCPI, inflationRate } from '../lib/inflation'
@@ -152,6 +153,13 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
           const a = def.series.find((s) => s.role === 'spread_a') || def.series[0]
           const b = def.series.find((s) => s.role === 'spread_b') || def.series[1]
           res = await buildPeRatio({ instrumentId: a.instrument_id }, { instrumentId: b.instrument_id })
+        } else if (def.chart_type === 'total_return') {
+          const withKeys = keysFor(def.series, instrumentsById)
+          res = await buildTotalReturn(withKeys.map((s) => ({ key: s.key, instrumentId: s.instrument_id })), anchorISO, range)
+        } else if (def.chart_type === 'yield_prime') {
+          const y = def.series.find((s) => s.role === 'sa10y') || def.series[0]
+          const p = def.series.find((s) => s.role === 'prime') || def.series[1]
+          res = await buildYieldPrime(y.instrument_id, p.instrument_id, anchorISO, range)
         } else if (def.chart_type === 'zar_twi') {
           const u = def.series.find((s) => s.role === 'usd') || def.series[0]
           const t = def.series.find((s) => s.role === 'twi') || def.series[1]
@@ -299,6 +307,25 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
       const r = { date: row.date }
       for (const k of state.keys) {
         r[k] = (row[k] != null && firsts[k]) ? (row[k] / firsts[k]) * 100 : null
+      }
+      return r
+    })
+  }
+
+  // Total-return chart: when the window narrows, re-anchor each series to its
+  // first value inside the window, geometrically (on the wealth ratio), so the
+  // lines all start at 0% on the chosen start date.
+  if (def.chart_type === 'total_return' && useXFilter) {
+    const firsts = {}
+    for (const k of state.keys) {
+      for (const row of data) { if (row[k] != null) { firsts[k] = row[k]; break } }
+    }
+    data = data.map((row) => {
+      const r = { date: row.date }
+      for (const k of state.keys) {
+        r[k] = (row[k] != null && firsts[k] != null)
+          ? ((1 + row[k] / 100) / (1 + firsts[k] / 100) - 1) * 100
+          : null
       }
       return r
     })
@@ -674,7 +701,7 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
   const seasonal = state.xKey === 'month' || state.xKey === 'week'
   const currentKey = seasonal ? state.keys[state.keys.length - 1] : null
   const colorFor = (k, i) => (k === currentKey ? '#ffffff'
-    : (state.colors && state.colors[k]) || lineColor(i, state.keys.length))
+    : (state.colors && state.colors[k]) || (def.colors && def.colors[k]) || lineColor(i, state.keys.length))
   const orderedKeys = seasonal
     ? [...state.keys.filter((k) => k !== currentKey), currentKey]
     : state.keys
