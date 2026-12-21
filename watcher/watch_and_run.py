@@ -24,6 +24,7 @@ load_dotenv(os.path.join(HERE, ".env"))
 SUPABASE_URL = os.environ.get("SUPABASE_URL")
 SUPABASE_KEY = os.environ.get("SUPABASE_KEY")
 PULL = os.path.join(HERE, "historical_pull.py")
+UNIVERSE = os.path.join(HERE, "universe_snapshot.py")
 
 logging.basicConfig(level=logging.INFO,
                     format="%(asctime)s  %(levelname)-7s  %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
@@ -54,6 +55,21 @@ def main():
     m = re.search(r"(\d+) datapoints written", result.stdout or "")
     rows = int(m.group(1)) if m else None
     log.info("historical_pull.py finished status=%s rows=%s", status, rows)
+
+    # After a successful pull, refresh the Universe Check table (CUST_TRR snapshot).
+    # Best-effort: a hiccup here must NOT fail the refresh. Skipped silently until
+    # universe_snapshot.py is copied into this folder.
+    if status == "done" and os.path.exists(UNIVERSE):
+        try:
+            log.info("Refreshing Universe Check snapshot ...")
+            ur = subprocess.run([sys.executable, UNIVERSE], capture_output=True, text=True, timeout=600)
+            utail = ((ur.stdout or "") + "\n" + (ur.stderr or ""))[-1500:]
+            log.info("universe_snapshot.py finished rc=%s", ur.returncode)
+            note = "updated" if ur.returncode == 0 else f"ERROR rc={ur.returncode}"
+            tail = (tail + f"\n\n--- universe_snapshot ({note}) ---\n" + utail)[-3000:]
+        except Exception as e:
+            log.warning("universe_snapshot.py failed: %s", e)
+            tail = (tail + f"\n\n--- universe_snapshot FAILED: {e} ---")[-3000:]
 
     sb.table("data_update_requests").update({
         "status": status, "message": tail, "rows_written": rows,
