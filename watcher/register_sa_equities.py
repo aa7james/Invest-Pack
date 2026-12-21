@@ -107,7 +107,7 @@ CHARTS = [
     dict(order=18, title="SA Equities — Chocolate Producers Forward P/E",
          chart_type="value", time_range="10Y", unit="x",
          field="BEST_PE_RATIO", ccy=None, series=[
-             ("Delfi",            "Delfi SP Equity", "#FF2D6E"),
+             ("Delfi",            "P34 SP Equity",   "#FF2D6E"),
              ("Mayora",           "MYOR IJ Equity",  "#17BEBB"),
              ("Hershey",          "HSY US Equity",   "#111111"),
              ("Lindt",            "LISP SW Equity",  "#9A9A00"),
@@ -151,6 +151,18 @@ def main():
     if not SUPABASE_URL or not SUPABASE_KEY:
         log.error("SUPABASE_URL and SUPABASE_KEY must be set in .env"); sys.exit(1)
     sb = create_client(SUPABASE_URL, SUPABASE_KEY).schema("pack")
+
+    # One-time correction: Delfi's SGX trading code is P34. The name-form
+    # "Delfi SP Equity" resolves in Excel's Bloomberg add-in but NOT in blpapi
+    # (the backfill / daily pull), so it came back with no data. Move any earlier
+    # Delfi instrument to the exchange-code ticker BEFORE the instrument section
+    # below, so the rest of this run treats it as already-registered.
+    try:
+        sb.table("instruments").update({"bloomberg_ticker": "P34 SP Equity"}) \
+            .eq("category", CATEGORY).eq("name", "Delfi") \
+            .eq("bloomberg_ticker", "Delfi SP Equity").execute()
+    except Exception as e:  # pragma: no cover
+        log.warning("Delfi ticker migration skipped: %s", e)
 
     # ---- 1. instruments -------------------------------------------------
     # Collect the unique (ticker, field) pairs the section needs. A company that
