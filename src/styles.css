@@ -553,3 +553,57 @@ a { color: var(--accent); }
   font-weight: 600; font-size: 12px; }
 .data-table td.barcell .cell-val.pos { color: #7bc893; }
 .data-table td.barcell .cell-val.neg { color: #ec8071; }
+
+/* ---- Universe Check table ------------------------------------------------ */
+.univ-wrap { width: 100%; }
+.univ-stats { display: flex; gap: 10px; margin: 2px 0 12px; }
+.univ-stat {
+  display: flex; flex-direction: column; gap: 2px;
+  background: var(--panel-2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 14px; min-width: 130px;
+}
+.univ-stat span { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; }
+.univ-stat strong { color: var(--text); font-size: 20px; font-weight: 700; }
+.univ-title { color: var(--text); font-weight: 600; font-size: 14px; margin: 4px 0 10px; }
+
+.univ-table-wrap { width: 100%; overflow-x: auto; }
+.univ-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.univ-table th {
+  position: sticky; top: 0; z-index: 1;
+  background: var(--bg); color: var(--muted); font-weight: 600;
+  text-align: right; padding: 6px 8px; white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+.univ-table th.lbl, .univ-table th.hl { text-align: left; }
+.univ-table td {
+  padding: 3px 8px; border-bottom: 1px solid rgba(42, 53, 80, 0.4);
+  white-space: nowrap; color: var(--text);
+}
+.univ-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.univ-table td.lbl { text-align: left; }
+.univ-table td.ind { color: var(--muted); font-weight: 600; }
+.univ-table td.name { color: var(--text); }
+.univ-table td.price { color: var(--muted); }
+.univ-table tr.grp-top td { border-top: 1px solid var(--border); }
+.univ-table tr:hover td { filter: brightness(1.12); }
+
+/* benchmark (All Share) rows: muted, greyed */
+.univ-table tr.bench td { background: rgba(147, 160, 189, 0.10); color: var(--muted); font-style: italic; }
+.univ-table tr.bench td.ret { font-style: normal; }
+/* fund / composite rows: subtle accent */
+.univ-table tr.fund td.name, .univ-table tr.composite td.name { color: var(--accent); font-weight: 600; }
+
+/* Hi/Lo chips */
+.univ-table td.hl { text-align: left; }
+.univ-table .chip {
+  display: inline-block; width: 16px; height: 16px; line-height: 16px;
+  text-align: center; border-radius: 4px; font-size: 10px; font-weight: 700; color: #0f1420;
+}
+.univ-table .chip.h { background: var(--good); }
+.univ-table .chip.l { background: var(--warn); }
+
+.univ-foot { color: var(--muted); font-size: 11px; margin-top: 8px; }
+
+@media print {
+  .univ-table th { position: static; background: #fff; }
+}

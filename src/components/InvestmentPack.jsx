@@ -7,6 +7,7 @@ import ImagePanel from './ImagePanel'
 import StackedBarPanel from './StackedBarPanel'
 import YtdBarPanel from './YtdBarPanel'
 import TablePanel from './TablePanel'
+import UniverseTable from './UniverseTable'
 import BubblePanel from './BubblePanel'
 import CategoryBarPanel from './CategoryBarPanel'
 import CategoryTableEditor from './CategoryTableEditor'
@@ -202,6 +203,8 @@ function PackItem({ chart, instrumentsById, anchorISO, onChanged, eager, drag, e
         <ImagePanel chart={chart} onSaved={onChanged} />
       ) : chart.chart_type === 'ytd_bar' ? (
         <YtdBarPanel chart={chart} height={axis.height || 560} />
+      ) : chart.chart_type === 'universe_table' ? (
+        <UniverseTable chart={chart} />
       ) : chart.chart_type === 'table' ? (
         <TablePanel chart={chart} />
       ) : chart.chart_type === 'bubble' ? (
