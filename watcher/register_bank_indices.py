@@ -70,6 +70,22 @@ def legend_key(idx_name, suffix, ccy):
     return instr_name(idx_name, suffix) + (f" ({ccy})" if ccy else "")
 
 
+# MXGB0BK has no GROSS cumulative total return in Bloomberg — it is blank in the
+# pack's own data dump too (0 values vs 2,746 for the US index). Bloomberg does
+# carry the NET-dividends version, so the UK Banks Total Return line uses net div
+# (clearly labelled "(net)"); the other four indices stay on gross, like the pack.
+UK_TICKER = "MXGB0BK Index"
+GROSS_TR = "CUMULATIVE_TOT_RETURN_GROSS_DVDS"
+NET_TR = "CUMULATIVE_TOT_RETURN_NET_DVDS"
+
+
+def resolve(tk, field, suffix):
+    """Per-index field/label override. Returns (actual_field, actual_suffix)."""
+    if tk == UK_TICKER and field == GROSS_TR:
+        return NET_TR, suffix + " (net)"
+    return field, suffix
+
+
 def main():
     if not SUPABASE_URL or not SUPABASE_KEY:
         log.error("SUPABASE_URL and SUPABASE_KEY must be set in .env"); sys.exit(1)
@@ -118,6 +134,32 @@ def main():
         for r in reactivated:
             log.info("   %-16s %s", r.get("bloomberg_ticker", "?"), r.get("bloomberg_field", "?"))
 
+    # Migrate any existing GROSS UK Banks TR instrument to the net series (gross
+    # is unavailable in Bloomberg for MXGB0BK), and re-key its chart colour so the
+    # renamed "(net)" series keeps its green.
+    uk_gross = (sb.table("instruments").select("id")
+                .eq("bloomberg_ticker", UK_TICKER).eq("bloomberg_field", GROSS_TR).execute()).data or []
+    if uk_gross:
+        new_name = instr_name("MSCI UK Banks", "Total Return (net)")
+        sb.table("instruments").update({
+            "bloomberg_field": NET_TR, "name": new_name,
+            "display_label": new_name, "is_active": True,
+        }).eq("id", uk_gross[0]["id"]).execute()
+        log.info("Migrated UK Banks TR -> net dividends (instrument %s).", uk_gross[0]["id"])
+        old_key = legend_key("MSCI UK Banks", "Total Return", "USD")
+        new_key = legend_key("MSCI UK Banks", "Total Return (net)", "USD")
+        for ch in (sb.table("charts").select("id, colors").eq("category", CATEGORY)
+                   .ilike("title", "%Total Return%").execute()).data or []:
+            cols = ch.get("colors") or {}
+            if old_key in cols and new_key not in cols:
+                cols[new_key] = cols.pop(old_key)
+                sb.table("charts").update({"colors": cols}).eq("id", ch["id"]).execute()
+                log.info("Re-keyed UK Banks colour on chart %s.", ch["id"])
+        # rebuild the id map so the chart section below finds the net instrument
+        rows = (sb.table("instruments").select("id, bloomberg_ticker, bloomberg_field")
+                .in_("bloomberg_ticker", tickers).execute()).data or []
+        idmap = {(r["bloomberg_ticker"], r["bloomberg_field"]): r["id"] for r in rows}
+
     # ---- 2. charts ------------------------------------------------------
     existing_titles = {c["title"] for c in
                        (sb.table("charts").select("title").eq("category", CATEGORY).execute()).data or []}
@@ -137,13 +179,14 @@ def main():
         log.info("Created chart %s (id %s) with %s series.", title, chart["id"], len(rows))
 
     for pack_order, title, chart_type, time_range, field in CHARTS:
-        suffix = next(s for f, s, _, _ in FIELDS if f == field)
+        base_suffix = next(s for f, s, _, _ in FIELDS if f == field)
         ccy = next(c for f, _, _, c in FIELDS if f == field)
         colors, series = {}, []
         for idx_name, tk, colour in INDICES:
-            iid = idmap.get((tk, field))
+            f, suffix = resolve(tk, field, base_suffix)
+            iid = idmap.get((tk, f))
             if iid is None:
-                log.warning("Missing instrument for %s / %s — skipping that line.", tk, field)
+                log.warning("Missing instrument for %s / %s — skipping that line.", tk, f)
                 continue
             colors[legend_key(idx_name, suffix, ccy)] = colour
             series.append((iid, "series"))

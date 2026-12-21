@@ -163,7 +163,7 @@ def upsert(sb, points):
 # On a daily (incremental) run we instead pull a recent window and graft it onto a
 # known-good stored value from a few weeks back, so the total never resets and any
 # already-corrupted tail is overwritten with the correct, continuous value.
-CUM_TR_FIELD = "CUMULATIVE_TOT_RETURN_GROSS_DVDS"
+CUM_TR_FIELDS = ("CUMULATIVE_TOT_RETURN_GROSS_DVDS", "CUMULATIVE_TOT_RETURN_NET_DVDS")
 CHAIN_WINDOW_DAYS = 75   # calendar days of window pulled from Bloomberg
 ANCHOR_BACK_DAYS = 30    # anchor this far back, stepping over any just-reset tail
 
@@ -254,8 +254,8 @@ def main():
     # can't reset the running total (see chain_total_return). A manual full pull
     # (explicit --from) still pulls it raw, which re-establishes the base.
     explicit_from = args.from_date is not None
-    tr = [i for i in instruments if i["field"] == CUM_TR_FIELD]
-    rest = [i for i in instruments if i["field"] != CUM_TR_FIELD]
+    tr = [i for i in instruments if i["field"] in CUM_TR_FIELDS]
+    rest = [i for i in instruments if i["field"] not in CUM_TR_FIELDS]
 
     total = 0
     session, service = start_session()

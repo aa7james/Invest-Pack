@@ -99,7 +99,7 @@ echo.
 echo  Step 2 of 2: pulling the index history from Bloomberg ...
 echo  This can take a few minutes. Leave the window open.
 echo.
-"!PYEXE!" "!TARGET!\category_backfill.py" --category "Bank Indices" --field PX_TO_BOOK_RATIO --field BEST_PE_RATIO --field CUMULATIVE_TOT_RETURN_GROSS_DVDS --field BEST_DIV_YLD --from 2010-01-01
+"!PYEXE!" "!TARGET!\category_backfill.py" --category "Bank Indices" --field PX_TO_BOOK_RATIO --field BEST_PE_RATIO --field CUMULATIVE_TOT_RETURN_GROSS_DVDS --field CUMULATIVE_TOT_RETURN_NET_DVDS --field BEST_DIV_YLD --from 2010-01-01
 set "RC=!errorlevel!"
 
 echo.
