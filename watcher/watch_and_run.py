@@ -25,6 +25,7 @@ SUPABASE_URL = os.environ.get("SUPABASE_URL")
 SUPABASE_KEY = os.environ.get("SUPABASE_KEY")
 PULL = os.path.join(HERE, "historical_pull.py")
 UNIVERSE = os.path.join(HERE, "universe_snapshot.py")
+SA_INC = os.path.join(HERE, "sa_inc_snapshot.py")
 
 logging.basicConfig(level=logging.INFO,
                     format="%(asctime)s  %(levelname)-7s  %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
@@ -70,6 +71,20 @@ def main():
         except Exception as e:
             log.warning("universe_snapshot.py failed: %s", e)
             tail = (tail + f"\n\n--- universe_snapshot FAILED: {e} ---")[-3000:]
+
+    # Then refresh the SA Inc indexed chart + drivers table (same rolling window).
+    # Best-effort, and skipped silently until sa_inc_snapshot.py is copied in.
+    if status == "done" and os.path.exists(SA_INC):
+        try:
+            log.info("Refreshing SA Inc snapshot ...")
+            sr = subprocess.run([sys.executable, SA_INC], capture_output=True, text=True, timeout=600)
+            stail = ((sr.stdout or "") + "\n" + (sr.stderr or ""))[-1500:]
+            log.info("sa_inc_snapshot.py finished rc=%s", sr.returncode)
+            note = "updated" if sr.returncode == 0 else f"ERROR rc={sr.returncode}"
+            tail = (tail + f"\n\n--- sa_inc_snapshot ({note}) ---\n" + stail)[-3000:]
+        except Exception as e:
+            log.warning("sa_inc_snapshot.py failed: %s", e)
+            tail = (tail + f"\n\n--- sa_inc_snapshot FAILED: {e} ---")[-3000:]
 
     sb.table("data_update_requests").update({
         "status": status, "message": tail, "rows_written": rows,
