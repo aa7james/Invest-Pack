@@ -130,6 +130,18 @@ CHARTS = [
 ]
 
 
+TRAILING_FIELD = "PE_RATIO"
+
+
+def instr_name(base, field):
+    # The DB's natural key is (category, name, ticker, currency) — it does NOT
+    # include the Bloomberg field. A company that appears on both a forward and a
+    # trailing P/E chart would otherwise map to two instruments with an identical
+    # key, so the trailing one gets a "(Trailing)" suffix to stay distinct. The
+    # forward / total-return instruments keep the clean company name.
+    return base + (" (Trailing)" if field == TRAILING_FIELD else "")
+
+
 def legend_key(name, ccy):
     # SeriesChart labels a series by instrument name + " (ccy)" when it has one.
     return name + (f" ({ccy})" if ccy else "")
@@ -146,9 +158,9 @@ def main():
     # charts) is one instrument, reused.
     want = {}  # (ticker, field) -> {name, ccy, unit}
     for ch in CHARTS:
-        for name, ticker, _ in ch["series"]:
+        for base, ticker, _ in ch["series"]:
             want.setdefault((ticker, ch["field"]),
-                            {"name": name, "ccy": ch["ccy"], "unit": ch["unit"]})
+                            {"name": instr_name(base, ch["field"]), "ccy": ch["ccy"], "unit": ch["unit"]})
 
     tickers = sorted({t for (t, _) in want})
     existing = (sb.table("instruments")
@@ -207,12 +219,12 @@ def main():
 
     for ch in CHARTS:
         colors, series = {}, []
-        for name, ticker, colour in ch["series"]:
+        for base, ticker, colour in ch["series"]:
             iid = idmap.get((ticker, ch["field"]))
             if iid is None:
                 log.warning("Missing instrument for %s / %s — skipping that line.", ticker, ch["field"])
                 continue
-            colors[legend_key(name, ch["ccy"])] = colour
+            colors[legend_key(instr_name(base, ch["field"]), ch["ccy"])] = colour
             series.append((iid, "series"))
         make_chart(ch["order"], ch["title"], ch["chart_type"], ch["time_range"], colors, series)
 
