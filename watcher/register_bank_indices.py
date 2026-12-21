@@ -106,6 +106,18 @@ def main():
             .in_("bloomberg_ticker", tickers).execute()).data or []
     idmap = {(r["bloomberg_ticker"], r["bloomberg_field"]): r["id"] for r in rows}
 
+    # Make sure every index instrument is active. An earlier build parked the
+    # Total Return instruments (is_active=False), which left them frozen and out
+    # of the daily feed. The watcher now keeps cumulative TR correct via chaining,
+    # so nothing should be parked — reactivate any that were, so the backfill that
+    # runs next picks them up and the daily refresh keeps them current.
+    reactivated = (sb.table("instruments").update({"is_active": True})
+                   .in_("bloomberg_ticker", tickers).eq("is_active", False).execute()).data or []
+    if reactivated:
+        log.info("Re-activated %s previously-parked instrument(s).", len(reactivated))
+        for r in reactivated:
+            log.info("   %-16s %s", r.get("bloomberg_ticker", "?"), r.get("bloomberg_field", "?"))
+
     # ---- 2. charts ------------------------------------------------------
     existing_titles = {c["title"] for c in
                        (sb.table("charts").select("title").eq("category", CATEGORY).execute()).data or []}
