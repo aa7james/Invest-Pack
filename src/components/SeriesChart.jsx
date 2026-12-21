@@ -68,7 +68,7 @@ function keysFor(series, instrumentsById) {
 
 export default function SeriesChart({ def, range, anchorISO, instrumentsById, height = 280, reloadKey = 0,
   xMin = null, xMax = null, yMin = null, yMax = null, showInflation = false }) {
-  const [state, setState] = useState({ loading: true, data: [], keys: [], error: null, last: {}, xKey: 'date', ticks: null, tickLabels: null, dual: null, stacked: false, bar: false, stackedBar: false, domainMax: null })
+  const [state, setState] = useState({ loading: true, data: [], keys: [], error: null, last: {}, xKey: 'date', ticks: null, tickLabels: null, dual: null, stacked: false, bar: false, stackedBar: false, domainMax: null, yTicks: null })
   // SA CPI series (year-on-year %), loaded once when a chart opts into the
   // inflation comparison. Null until it arrives; the chart renders without it.
   const [cpiSeries, setCpiSeries] = useState(null)
@@ -276,7 +276,18 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
                 vals.sort((a, b) => a - b)
                 const p95 = vals[Math.min(vals.length - 1, Math.floor(0.95 * vals.length))]
                 const mx = vals[vals.length - 1]
-                if (p95 > 0 && mx > p95 * 1.6) res = { ...res, domainMax: Math.ceil(p95 * 1.3) }
+                if (p95 > 0 && mx > p95 * 1.6) {
+                  // Round the cap to a tidy axis: a "nice" step (1/2/2.5/5 x10^n)
+                  // times four, so ticks come out even (0,10,20,30,40) instead of
+                  // 0,8,16,31.
+                  const rawStep = (p95 * 1.3) / 4
+                  const pw = Math.pow(10, Math.floor(Math.log10(rawStep)))
+                  const ff = rawStep / pw
+                  const nf = ff <= 1 ? 1 : ff <= 2 ? 2 : ff <= 2.5 ? 2.5 : ff <= 5 ? 5 : 10
+                  const step = nf * pw
+                  const dmax = step * 4
+                  res = { ...res, domainMax: dmax, yTicks: [0, step, step * 2, step * 3, dmax] }
+                }
               }
             }
           }
@@ -288,7 +299,7 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
             if (res.data[i][k] != null) { last[k] = res.data[i][k]; break }
           }
         }
-        setState({ loading: false, data: res.data, keys: res.keys, error: null, last, xKey: res.xKey || 'date', ticks: res.ticks || null, tickLabels: res.tickLabels || null, dual: res.dual || null, stacked: res.stacked || false, bar: res.bar || false, stackedBar: res.stackedBar || false, domainMax: res.domainMax || null, composed: res.composed || null, percent: res.percent || false, refLines: res.refLines || null, logY: res.logY || false, colors: res.colors || null, zarTwi: res.zarTwi || null, relStrength: res.relStrength || false })
+        setState({ loading: false, data: res.data, keys: res.keys, error: null, last, xKey: res.xKey || 'date', ticks: res.ticks || null, tickLabels: res.tickLabels || null, dual: res.dual || null, stacked: res.stacked || false, bar: res.bar || false, stackedBar: res.stackedBar || false, domainMax: res.domainMax || null, yTicks: res.yTicks || null, composed: res.composed || null, percent: res.percent || false, refLines: res.refLines || null, logY: res.logY || false, colors: res.colors || null, zarTwi: res.zarTwi || null, relStrength: res.relStrength || false })
       } catch (e) {
         if (alive) setState({ loading: false, data: [], keys: [], error: e.message || String(e), last: {} })
       }
@@ -757,6 +768,7 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
               scale={state.logY ? 'log' : 'auto'}
               domain={yHasOverride ? yDomainOv : (state.domainMax ? [0, state.domainMax] : ['auto', 'auto'])}
               allowDataOverflow={yHasOverride || !!state.domainMax}
+              ticks={(!yHasOverride && state.domainMax && state.yTicks) ? state.yTicks : undefined}
               tickFormatter={(v) => fmtNum(v)} width={94} />
             <Tooltip
               contentStyle={{ background: '#171e2e', border: '1px solid #2a3550', borderRadius: 8, fontSize: 12 }}
