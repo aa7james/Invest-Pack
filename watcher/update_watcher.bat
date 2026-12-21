@@ -42,7 +42,7 @@ if not defined TARGET (
 echo ============================================================
 echo  Invest-Pack - installing the latest watcher
 echo  Install folder: !TARGET!
-echo  This file's folder: %SELF%
+echo  This file's folder: "%SELF%"
 echo ============================================================
 echo.
 
@@ -50,7 +50,7 @@ rem --- 2. the file next to this .bat must exist AND be the NEW watcher --------
 if not exist "%SELF%\historical_pull.py" (
   echo ------------------------------------------------------------
   echo  Can't find historical_pull.py next to this .bat.
-  echo  Looked in: %SELF%
+  echo  Looked in: "%SELF%"
   echo.
   echo  Run this file from your OneDrive "James" folder, where the
   echo  updated historical_pull.py lives. Wait for it to finish
@@ -59,6 +59,8 @@ if not exist "%SELF%\historical_pull.py" (
   pause
   exit /b 1
 )
+rem nudge OneDrive to actually download the file if it is stored "online-only"
+type "%SELF%\historical_pull.py" >nul 2>&1
 findstr /C:"chain_total_return" "%SELF%\historical_pull.py" >nul 2>&1
 if errorlevel 1 (
   echo ------------------------------------------------------------
