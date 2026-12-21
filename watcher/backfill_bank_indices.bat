@@ -3,8 +3,11 @@ setlocal enabledelayedexpansion
 rem ==========================================================================
 rem  Invest-Pack - build the "Bank Indices" section (Equities tab).
 rem
-rem  Run this ON THE BLOOMBERG PC (double-click), with the Bloomberg Terminal
-rem  open and you logged in. It:
+rem  First copy register_bank_indices.py (and category_backfill.py, if missing)
+rem  from the James shared folder INTO the install folder, then run this .bat
+rem  from the install folder on the Bloomberg PC, with the Bloomberg Terminal
+rem  open and you logged in. It runs the scripts that live in the install folder
+rem  (it does NOT read the shared folder). It:
 rem    1. registers the 5 global bank indices (MSCI US / Europe / UK / EM Banks
 rem       + FTSE/JSE Banks) and creates the 5 charts (P/B, P/E, Total Return in
 rem       USD, Dividend Yield, SA 10Y vs Prime), then
@@ -51,14 +54,32 @@ if not exist "!PYEXE!" (
   exit /b 1
 )
 
-rem --- 3. copy the latest tools next to the .env so they authenticate ---
-copy /Y "%SELF%\register_bank_indices.py" "!TARGET!\register_bank_indices.py" >nul
-copy /Y "%SELF%\category_backfill.py" "!TARGET!\category_backfill.py" >nul
+rem --- 3. the scripts must already be in the install folder (copied in once) ---
+if not exist "!TARGET!\register_bank_indices.py" (
+  echo ============================================================
+  echo  register_bank_indices.py is not in the install folder yet:
+  echo     !TARGET!
+  echo  Copy it there from the James shared folder ^(replace if asked^),
+  echo  then run this again.
+  echo ============================================================
+  pause
+  exit /b 1
+)
+if not exist "!TARGET!\category_backfill.py" (
+  echo ============================================================
+  echo  category_backfill.py is not in the install folder:
+  echo     !TARGET!
+  echo  Copy it there from the James shared folder, then retry.
+  echo ============================================================
+  pause
+  exit /b 1
+)
 
 echo ============================================================
 echo  Invest-Pack - building the Bank Indices section
 echo  Install folder: !TARGET!
 echo  Python:         !PYEXE!
+echo  ^(running the scripts already in the install folder^)
 echo ============================================================
 echo.
 echo  Step 1 of 2: registering indices and creating the charts ...
@@ -93,8 +114,8 @@ if not "!RC!"=="0" (
   echo  "Reload view". The new "Bank Indices" section will be there.
   echo  All five charts, Total Return included, now update daily on
   echo  their own - no need to re-run this file.
-  echo  ^(Total Return stays correct only if update_watcher.bat has
-  echo   been run once to install the latest watcher.^)
+  echo  ^(Total Return stays correct as long as the updated
+  echo   historical_pull.py is the one in the install folder.^)
   echo ------------------------------------------------------------
 )
 pause
