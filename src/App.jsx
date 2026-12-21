@@ -4,6 +4,7 @@ import {
   queueRefresh, fetchRequestById, fetchWatcherHealth,
 } from './lib/data'
 import { fetchCharts } from './lib/charts'
+import { clearObsCache } from './lib/series'
 import { fmtTimestamp } from './lib/format'
 import { downloadDataDump } from './lib/dataDump'
 import ChartBuilder from './components/ChartBuilder'
@@ -97,6 +98,10 @@ export default function App() {
   }, [])
 
   const reloadCharts = useCallback(async () => {
+    // Drop the in-memory observation cache first: a chart keyed to the "ALL"
+    // range caches under a null start date, so without this it would keep
+    // showing pre-refresh data even after "Reload view".
+    clearObsCache()
     try { setCharts(await fetchCharts()) } catch { setCharts([]) }
   }, [])
 
@@ -160,6 +165,9 @@ export default function App() {
                 ? `Refresh complete — ${n} data point${n === 1 ? '' : 's'} updated.`
                 : 'Refresh complete — data updated.',
             })
+            // New data landed — drop the cached observations so every chart
+            // (including "ALL"-range ones) refetches the fresh values.
+            clearObsCache()
             await loadAll()
           } else if (r.status === 'error') {
             clearInterval(pollTimer.current); setRefreshing(false)
