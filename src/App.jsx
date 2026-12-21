@@ -31,7 +31,7 @@ const ECONOMY_CATS = ['World Indicators', 'SA Indicators', 'SA Health Monitor']
 
 // Equities sub-section categories — shown on their own Equities tab (before
 // Drivers in the pack order), and kept out of the Drivers tab.
-const EQUITIES_CATS = ['SA Banks', 'Bank Indices', 'SA Equities', 'Universe Check', 'Naspers', 'Hold Cos']
+const EQUITIES_CATS = ['SA Banks', 'Bank Indices', 'SA Equities', 'Universe Check', 'Hold Cos']
 
 export default function App() {
   const [instruments, setInstruments] = useState([])

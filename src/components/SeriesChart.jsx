@@ -224,6 +224,21 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
             { instrumentId: a.instrument_id }, { instrumentId: b.instrument_id },
             anchorISO, range, `${an?.name || 'A'} / ${bn?.name || 'B'}`,
           )
+        } else if (def.chart_type === 'discount') {
+          // Discount/premium of A to B, as a percentage: (A/B − 1) × 100.
+          // Negative = A trades below B (a discount, e.g. Heineken Holding to NV).
+          const a = def.series.find((s) => s.role === 'spread_a')
+          const b = def.series.find((s) => s.role === 'spread_b')
+          const label = def.ratio_label || 'Discount %'
+          res = await buildRatioSeries(
+            { instrumentId: a.instrument_id }, { instrumentId: b.instrument_id },
+            anchorISO, range, label,
+          )
+          const k = res.keys[0]
+          res = {
+            ...res,
+            data: res.data.map((d) => (d[k] == null ? d : { ...d, [k]: (d[k] - 1) * 100 })),
+          }
         } else if (def.chart_type === 'spread') {
           const a = def.series.find((s) => s.role === 'spread_a')
           const b = def.series.find((s) => s.role === 'spread_b')
