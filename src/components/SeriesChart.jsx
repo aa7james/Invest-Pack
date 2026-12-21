@@ -257,6 +257,29 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
               }),
             }
           }
+          // P/E "value" charts can carry rare extreme spikes (a stock whose
+          // earnings briefly collapse sends its P/E to 100+). Like the pack, clip
+          // the y-axis to the bulk of the data and let the spike run off the top,
+          // so the normal band stays readable. Only when every series is a P/E
+          // ("x" unit) and there is a genuine outlier above the 95th percentile.
+          if (def.chart_type === 'value') {
+            const us = def.series.map((s) => instrumentsById.get(s.instrument_id)?.unit)
+            if (us.length && us.every((u) => u === 'x')) {
+              const vals = []
+              for (const row of res.data) {
+                for (const k of res.keys) {
+                  const v = row[k]
+                  if (typeof v === 'number' && !Number.isNaN(v)) vals.push(v)
+                }
+              }
+              if (vals.length > 20) {
+                vals.sort((a, b) => a - b)
+                const p95 = vals[Math.min(vals.length - 1, Math.floor(0.95 * vals.length))]
+                const mx = vals[vals.length - 1]
+                if (p95 > 0 && mx > p95 * 1.6) res = { ...res, domainMax: Math.ceil(p95 * 1.3) }
+              }
+            }
+          }
         }
         if (!alive) return
         const last = {}
@@ -732,8 +755,8 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
               tick={{ fill: '#93a0bd', fontSize: 11 }} minTickGap={state.xKey === 'date' ? 60 : 0} stroke="#2a3550" />
             <YAxis tick={{ fill: '#93a0bd', fontSize: 11 }} stroke="#2a3550"
               scale={state.logY ? 'log' : 'auto'}
-              domain={yHasOverride ? yDomainOv : (state.logY ? ['auto', 'auto'] : ['auto', 'auto'])}
-              allowDataOverflow={yHasOverride}
+              domain={yHasOverride ? yDomainOv : (state.domainMax ? [0, state.domainMax] : ['auto', 'auto'])}
+              allowDataOverflow={yHasOverride || !!state.domainMax}
               tickFormatter={(v) => fmtNum(v)} width={94} />
             <Tooltip
               contentStyle={{ background: '#171e2e', border: '1px solid #2a3550', borderRadius: 8, fontSize: 12 }}
