@@ -58,7 +58,7 @@ CHARTS = [
          field="BEST_PE_RATIO", ccy=None, series=[
              ("Foschini",    "TFG SJ Equity", "#9B6FD6"),
              ("Truworths",   "TRU SJ Equity", "#2E5FAC"),
-             ("Woolworths",  "WHL SJ Equity", "#111111"),
+             ("Woolworths",  "WHL SJ Equity", "#FFFFFF"),
              ("Mr Price",    "MRP SJ Equity", "#E03131"),
              ("Pepkor",      "PPH SJ Equity", "#17BEBB"),
          ]),
@@ -67,7 +67,7 @@ CHARTS = [
          field="PE_RATIO", ccy=None, series=[
              ("Foschini",    "TFG SJ Equity", "#9B6FD6"),
              ("Truworths",   "TRU SJ Equity", "#2E5FAC"),
-             ("Woolworths",  "WHL SJ Equity", "#111111"),
+             ("Woolworths",  "WHL SJ Equity", "#FFFFFF"),
              ("Mr Price",    "MRP SJ Equity", "#E03131"),
              ("Pepkor",      "PPH SJ Equity", "#17BEBB"),
          ]),
@@ -76,7 +76,7 @@ CHARTS = [
          field="BEST_PE_RATIO", ccy=None, series=[
              ("Spar",        "SPP SJ Equity", "#6B8E23"),
              ("Pick n Pay",  "PIK SJ Equity", "#2E6FD0"),
-             ("Woolworths",  "WHL SJ Equity", "#111111"),
+             ("Woolworths",  "WHL SJ Equity", "#FFFFFF"),
              ("Shoprite",    "SHP SJ Equity", "#E0B000"),
              ("Boxer",       "BOX SJ Equity", "#E03131"),
          ]),
@@ -85,7 +85,7 @@ CHARTS = [
          field="PE_RATIO", ccy=None, series=[
              ("Spar",        "SPP SJ Equity", "#6B8E23"),
              ("Pick n Pay",  "PIK SJ Equity", "#2E6FD0"),
-             ("Woolworths",  "WHL SJ Equity", "#111111"),
+             ("Woolworths",  "WHL SJ Equity", "#FFFFFF"),
              ("Shoprite",    "SHP SJ Equity", "#E0B000"),
          ]),
     dict(order=16, title="SA Equities — Food Producers 1 Forward P/E",
@@ -109,7 +109,7 @@ CHARTS = [
          field="BEST_PE_RATIO", ccy=None, series=[
              ("Delfi",            "P34 SP Equity",   "#FF2D6E"),
              ("Mayora",           "MYOR IJ Equity",  "#17BEBB"),
-             ("Hershey",          "HSY US Equity",   "#111111"),
+             ("Hershey",          "HSY US Equity",   "#FFFFFF"),
              ("Lindt",            "LISP SW Equity",  "#9A9A00"),
              ("Universal Robina", "URC PM Equity",   "#2E7D32"),
              ("Nestle",           "NESN SW Equity",  "#FF8C00"),
@@ -119,7 +119,7 @@ CHARTS = [
     dict(order=19, title="SA Equities — Call Centre Businesses Cumulative Total Return (USD)",
          chart_type="total_return", time_range="5Y", unit="%",
          field="CUMULATIVE_TOT_RETURN_GROSS_DVDS", ccy="USD", series=[
-             ("Teleperformance", "TEP FP Equity",  "#111111"),
+             ("Teleperformance", "TEP FP Equity",  "#FFFFFF"),
              ("Concentrix",      "CNXC US Equity", "#2E6FD0"),
              ("TaskUS",          "TASK US Equity", "#FF8C00"),
              ("TTEC",            "TTEC US Equity", "#2E7D32"),
