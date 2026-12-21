@@ -42,18 +42,63 @@ if not defined TARGET (
 echo ============================================================
 echo  Invest-Pack - installing the latest watcher
 echo  Install folder: !TARGET!
+echo  This file's folder: %SELF%
 echo ============================================================
 echo.
 
-rem --- 2. back up the current watcher, then copy the new one in ----------------
+rem --- 2. the file next to this .bat must exist AND be the NEW watcher ---------
+if not exist "%SELF%\historical_pull.py" (
+  echo ------------------------------------------------------------
+  echo  Can't find historical_pull.py next to this .bat.
+  echo  Looked in: %SELF%
+  echo.
+  echo  Run this file from your OneDrive "James" folder, where the
+  echo  updated historical_pull.py lives. Wait for it to finish
+  echo  syncing first ^(green tick, not a blue cloud^).
+  echo ------------------------------------------------------------
+  pause
+  exit /b 1
+)
+findstr /C:"chain_total_return" "%SELF%\historical_pull.py" >nul 2>&1
+if errorlevel 1 (
+  echo ------------------------------------------------------------
+  echo  The historical_pull.py next to this .bat is the OLD version
+  echo  ^(it does not have the Total Return fix in it yet^).
+  echo.
+  echo  Run this file from your OneDrive "James" folder instead -
+  echo  that is where the updated file is. Do NOT run it from inside
+  echo  C:\Python312\Investment Pack. If you are already in the
+  echo  James folder, wait for OneDrive to finish syncing ^(green
+  echo  tick^) and try again.
+  echo ------------------------------------------------------------
+  pause
+  exit /b 1
+)
+
+rem --- 3. is the watcher already up to date? ----------------------------------
+findstr /C:"chain_total_return" "!TARGET!\historical_pull.py" >nul 2>&1
+if not errorlevel 1 (
+  echo ------------------------------------------------------------
+  echo  The watcher is already up to date - nothing to install.
+  echo  Total Return will heal itself on the next Refresh.
+  echo ------------------------------------------------------------
+  pause
+  exit /b 0
+)
+
+rem --- 4. back up the current watcher, then copy the new one in ----------------
 if exist "!TARGET!\historical_pull.py" copy /Y "!TARGET!\historical_pull.py" "!TARGET!\historical_pull.py.bak" >nul
-copy /Y "%SELF%\historical_pull.py" "!TARGET!\historical_pull.py" >nul
+echo  Copying historical_pull.py into the install folder ...
+copy /Y "%SELF%\historical_pull.py" "!TARGET!\historical_pull.py"
 set "RC=!errorlevel!"
 
 echo.
 if not "!RC!"=="0" (
   echo ------------------------------------------------------------
-  echo  Copy failed ^(code !RC!^). Send Claude a photo of this window.
+  echo  Copy failed ^(code !RC!^) - see the line just above for why.
+  echo  If it mentions "being used by another process", the watcher
+  echo  is mid-run; wait a minute and try again. Otherwise send
+  echo  Claude a photo of this window.
   echo ------------------------------------------------------------
 ) else (
   echo ------------------------------------------------------------
