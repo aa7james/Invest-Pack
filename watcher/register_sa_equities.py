@@ -60,7 +60,7 @@ CHARTS = [
              ("Truworths",   "TRU SJ Equity", "#2E5FAC"),
              ("Woolworths",  "WHL SJ Equity", "#111111"),
              ("Mr Price",    "MRP SJ Equity", "#E03131"),
-             ("Pepkor",      "PHP SJ Equity", "#17BEBB"),
+             ("Pepkor",      "PPH SJ Equity", "#17BEBB"),
          ]),
     dict(order=13, title="SA Equities — Clothing Retailers Trailing P/E",
          chart_type="value", time_range="ALL", unit="x",
@@ -69,7 +69,7 @@ CHARTS = [
              ("Truworths",   "TRU SJ Equity", "#2E5FAC"),
              ("Woolworths",  "WHL SJ Equity", "#111111"),
              ("Mr Price",    "MRP SJ Equity", "#E03131"),
-             ("Pepkor",      "PHP SJ Equity", "#17BEBB"),
+             ("Pepkor",      "PPH SJ Equity", "#17BEBB"),
          ]),
     dict(order=14, title="SA Equities — Grocery Retailers Forward P/E",
          chart_type="value", time_range="5Y", unit="x",
@@ -163,6 +163,21 @@ def main():
             .eq("bloomberg_ticker", "Delfi SP Equity").execute()
     except Exception as e:  # pragma: no cover
         log.warning("Delfi ticker migration skipped: %s", e)
+
+    # One-time correction: Pepkor Holdings is JSE:PPH ("PPH SJ Equity"). An
+    # earlier build used "PHP SJ Equity" — a transposition typo in the pack dump
+    # that is a DIFFERENT, older company (trailing P/E back to 2002; Pepkor only
+    # listed in 2017). Move any such instrument to the correct ticker AND wipe its
+    # wrong data, so the backfill below re-pulls the real Pepkor cleanly.
+    try:
+        bad = (sb.table("instruments").select("id")
+               .eq("category", CATEGORY).eq("bloomberg_ticker", "PHP SJ Equity").execute()).data or []
+        for r in bad:
+            sb.table("pack_data").delete().eq("instrument_id", r["id"]).execute()
+            sb.table("instruments").update({"bloomberg_ticker": "PPH SJ Equity"}).eq("id", r["id"]).execute()
+            log.info("Pepkor: wiped wrong PHP-SJ data and moved instrument %s to PPH SJ Equity.", r["id"])
+    except Exception as e:  # pragma: no cover
+        log.warning("Pepkor ticker migration skipped: %s", e)
 
     # ---- 1. instruments -------------------------------------------------
     # Collect the unique (ticker, field) pairs the section needs. A company that
