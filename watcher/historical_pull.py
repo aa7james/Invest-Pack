@@ -157,6 +157,70 @@ def upsert(sb, points):
     return len(rows)
 
 
+# --- cumulative total return: chain the recent window onto stored history ------
+# Bloomberg returns CUMULATIVE_TOT_RETURN relative to the request's start date, so
+# an incremental window re-bases the running total to ~0 and clobbers the tail.
+# On a daily (incremental) run we instead pull a recent window and graft it onto a
+# known-good stored value from a few weeks back, so the total never resets and any
+# already-corrupted tail is overwritten with the correct, continuous value.
+CUM_TR_FIELD = "CUMULATIVE_TOT_RETURN_GROSS_DVDS"
+CHAIN_WINDOW_DAYS = 75   # calendar days of window pulled from Bloomberg
+ANCHOR_BACK_DAYS = 30    # anchor this far back, stepping over any just-reset tail
+
+
+def _stored_anchor(sb, iid, not_after_iso):
+    """Latest stored (date, value) for this instrument on/before not_after_iso."""
+    rows = (sb.table("pack_data").select("obs_date, value")
+            .eq("instrument_id", iid).lte("obs_date", not_after_iso)
+            .order("obs_date", desc=True).limit(1).execute()).data or []
+    return (rows[0]["obs_date"], rows[0]["value"]) if rows else None
+
+
+def chain_total_return(sb, session, service, tr_instruments, today):
+    """Pull a recent window of cumulative total return and graft it onto each
+    series' stored history. Returns {(iid, iso): chained_value} for the refreshed
+    tail (dates from the anchor forward); earlier stored history is left untouched."""
+    win_start = today - timedelta(days=CHAIN_WINDOW_DAYS)
+    anchor_cut = (today - timedelta(days=ANCHOR_BACK_DAYS)).isoformat()
+    window = fetch_historical(session, service, tr_instruments, win_start, today)
+    per = defaultdict(dict)
+    for (iid, iso), v in window.items():
+        per[iid][iso] = v
+
+    out = {}
+    for inst in tr_instruments:
+        iid, name = inst["id"], inst["name"]
+        wr = per.get(iid)
+        if not wr:
+            log.warning("TR chain: no Bloomberg window data for %s — skipped.", name)
+            continue
+        anchor = _stored_anchor(sb, iid, anchor_cut)
+        if anchor is None:
+            # No prior history (e.g. before the first full backfill) — write raw.
+            log.info("TR chain: no stored anchor for %s — writing window as-is.", name)
+            for iso, v in wr.items():
+                out[(iid, iso)] = v
+            continue
+        a_date, s_a = anchor
+        earlier = [d for d in wr if d <= a_date]
+        if not earlier:
+            log.warning("TR chain: anchor %s is outside the window for %s — skipped.", a_date, name)
+            continue
+        r_a = wr[max(earlier)]
+        denom = 1.0 + r_a / 100.0
+        if denom == 0:
+            log.warning("TR chain: degenerate anchor return for %s — skipped.", name)
+            continue
+        base = (1.0 + s_a / 100.0) / denom       # stored wealth at the anchor
+        for iso, r_t in wr.items():
+            if iso < a_date:
+                continue                          # keep the good stored history
+            out[(iid, iso)] = (base * (1.0 + r_t / 100.0) - 1.0) * 100.0
+        log.info("TR chain: %s grafted onto %s (= %.1f%%), %s point(s).",
+                 name, a_date, s_a, sum(1 for d in wr if d >= a_date))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--from", dest="from_date", default=None)
@@ -186,11 +250,24 @@ def main():
         log.error("No active Bloomberg instruments. Aborting."); sys.exit(1)
     log.info("%s active Bloomberg instruments.", len(instruments))
 
+    # Cumulative total return is handled separately so a short incremental window
+    # can't reset the running total (see chain_total_return). A manual full pull
+    # (explicit --from) still pulls it raw, which re-establishes the base.
+    explicit_from = args.from_date is not None
+    tr = [i for i in instruments if i["field"] == CUM_TR_FIELD]
+    rest = [i for i in instruments if i["field"] != CUM_TR_FIELD]
+
     total = 0
     session, service = start_session()
     try:
-        log.info("=== Pull %s -> %s ===", from_date, to_date)
-        pts = fetch_historical(session, service, instruments, from_date, to_date)
+        log.info("=== Pull %s -> %s (%s non-TR, %s total-return) ===",
+                 from_date, to_date, len(rest), len(tr))
+        pts = fetch_historical(session, service, rest, from_date, to_date)
+        if tr:
+            if explicit_from:
+                pts.update(fetch_historical(session, service, tr, from_date, to_date))
+            else:
+                pts.update(chain_total_return(sb, session, service, tr, to_date))
         drop_weekends(pts)
         total += upsert(sb, pts)
     finally:

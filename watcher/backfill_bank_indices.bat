@@ -81,9 +81,6 @@ echo.
 "!PYEXE!" "!TARGET!\category_backfill.py" --category "Bank Indices" --field PX_TO_BOOK_RATIO --field BEST_PE_RATIO --field CUMULATIVE_TOT_RETURN_GROSS_DVDS --field BEST_DIV_YLD --from 2010-01-01
 set "RC=!errorlevel!"
 
-rem --- park Total Return out of the daily feed so the watcher can't reset it ---
-if "!RC!"=="0" "!PYEXE!" "!TARGET!\register_bank_indices.py" deactivate-tr
-
 echo.
 if not "!RC!"=="0" (
   echo ------------------------------------------------------------
@@ -94,8 +91,10 @@ if not "!RC!"=="0" (
   echo ------------------------------------------------------------
   echo  Done. Go to the dashboard, Equities tab, and click
   echo  "Reload view". The new "Bank Indices" section will be there.
-  echo  P/B, P/E and Dividend Yield update daily on their own; the
-  echo  Total Return chart refreshes whenever you re-run this file.
+  echo  All five charts, Total Return included, now update daily on
+  echo  their own - no need to re-run this file.
+  echo  ^(Total Return stays correct only if update_watcher.bat has
+  echo   been run once to install the latest watcher.^)
   echo ------------------------------------------------------------
 )
 pause

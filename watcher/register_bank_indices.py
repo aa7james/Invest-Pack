@@ -70,35 +70,10 @@ def legend_key(idx_name, suffix, ccy):
     return instr_name(idx_name, suffix) + (f" ({ccy})" if ccy else "")
 
 
-TR_FIELD = "CUMULATIVE_TOT_RETURN_GROSS_DVDS"
-
-
-def set_tr_active(sb, active):
-    """Flip the Bank Indices Total Return instruments on/off in the daily feed.
-    The watcher re-pulls a short recent window each run, and Bloomberg re-bases
-    CUMULATIVE_TOT_RETURN to the window start — which would reset the tail of a
-    long cumulative series to ~0. So TR is pulled once (active), then parked
-    (inactive); refresh it by re-running this bat, like the rest of the pack's TR."""
-    tickers = [tk for _, tk, _ in INDICES]
-    rows = (sb.table("instruments").select("id")
-            .eq("category", CATEGORY).eq("bloomberg_field", TR_FIELD)
-            .in_("bloomberg_ticker", tickers).execute()).data or []
-    for r in rows:
-        sb.table("instruments").update({"is_active": active}).eq("id", r["id"]).execute()
-    log.info("Set %s Total Return instrument(s) is_active=%s.", len(rows), active)
-
-
 def main():
     if not SUPABASE_URL or not SUPABASE_KEY:
         log.error("SUPABASE_URL and SUPABASE_KEY must be set in .env"); sys.exit(1)
     sb = create_client(SUPABASE_URL, SUPABASE_KEY).schema("pack")
-
-    mode = sys.argv[1] if len(sys.argv) > 1 else "create"
-    if mode == "deactivate-tr":
-        # Called by the bat AFTER the history has been pulled.
-        set_tr_active(sb, False)
-        log.info("=== Total Return parked out of the daily feed. ===")
-        return
 
     # ---- 1. instruments -------------------------------------------------
     tickers = [tk for _, tk, _ in INDICES]
@@ -174,10 +149,6 @@ def main():
                    [(sa10y, "sa10y"), (prime, "prime")])
     else:
         log.warning("Could not find the SA 10Y / Prime instruments — rate chart skipped.")
-
-    # Make sure TR is active for the history pull that the bat runs next (a
-    # previous run may have parked it). The bat deactivates it again afterwards.
-    set_tr_active(sb, True)
 
     log.info("=== Bank Indices section ready. Run category_backfill next. ===")
 
