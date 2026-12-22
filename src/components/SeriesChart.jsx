@@ -225,8 +225,9 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
             anchorISO, range, `${an?.name || 'A'} / ${bn?.name || 'B'}`,
           )
         } else if (def.chart_type === 'discount') {
-          // Discount/premium of A to B, as a percentage: (A/B − 1) × 100.
-          // Negative = A trades below B (a discount, e.g. Heineken Holding to NV).
+          // Discount-to-NAV of A to B, as a percentage: (1 − A/B) × 100.
+          // POSITIVE = A trades below B (a discount, e.g. Heineken Holding to NV);
+          // this matches the pack's discount trackers (discount shown positive).
           const a = def.series.find((s) => s.role === 'spread_a')
           const b = def.series.find((s) => s.role === 'spread_b')
           const label = def.ratio_label || 'Discount %'
@@ -237,7 +238,7 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
           const k = res.keys[0]
           res = {
             ...res,
-            data: res.data.map((d) => (d[k] == null ? d : { ...d, [k]: (d[k] - 1) * 100 })),
+            data: res.data.map((d) => (d[k] == null ? d : { ...d, [k]: (1 - d[k]) * 100 })),
           }
         } else if (def.chart_type === 'nav_discount') {
           // One discount line per (price, NAV) pair: (1 − price/NAV) × 100.
