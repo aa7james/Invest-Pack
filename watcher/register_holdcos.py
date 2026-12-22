@@ -109,21 +109,30 @@ def main():
         log.info("Registered manual NAV instrument '%s' (id %s).", name, made["id"])
 
     # ---- 2. charts ------------------------------------------------------
-    existing_titles = {c["title"] for c in
-                       (sb.table("charts").select("title").eq("category", CATEGORY).execute()).data or []}
+    existing_charts = {c["title"]: c["id"] for c in
+                       (sb.table("charts").select("id, title").eq("category", CATEGORY).execute()).data or []}
 
     def make_chart(order, title, chart_type, time_range, colors, series):
-        if title in existing_titles:
-            log.info("Chart exists, skipping: %s", title)
+        # Idempotent: create the chart if missing, then make sure it has its
+        # series (so a half-applied earlier run that left a chart with no series
+        # is repaired). role is NOT NULL in chart_series -> default None to 'value'.
+        cid = existing_charts.get(title)
+        if cid is None:
+            chart = (sb.table("charts").insert({
+                "title": title, "chart_type": chart_type, "time_range": time_range,
+                "category": CATEGORY, "in_pack": True, "pack_order": order, "colors": colors,
+            }).execute()).data[0]
+            cid = chart["id"]
+            existing_charts[title] = cid
+            log.info("Created chart '%s' (id %s).", title, cid)
+        has_series = (sb.table("chart_series").select("id").eq("chart_id", cid).limit(1).execute()).data
+        if has_series:
+            log.info("Chart '%s' (id %s) already has series, leaving as-is.", title, cid)
             return
-        chart = (sb.table("charts").insert({
-            "title": title, "chart_type": chart_type, "time_range": time_range,
-            "category": CATEGORY, "in_pack": True, "pack_order": order, "colors": colors,
-        }).execute()).data[0]
-        rows_ = [{"chart_id": chart["id"], "instrument_id": i, "role": role, "sort_order": k}
+        rows_ = [{"chart_id": cid, "instrument_id": i, "role": role or "value", "sort_order": k}
                  for k, (i, role) in enumerate(series)]
         sb.table("chart_series").insert(rows_).execute()
-        log.info("Created chart '%s' (id %s) with %s series.", title, chart["id"], len(rows_))
+        log.info("Added %s series to chart '%s' (id %s).", len(rows_), title, cid)
 
     make_chart(23, "Melco — Price", "value", "5Y",
                {"Melco Resorts (MLCO)": "#4f8cff", "Melco Int'l (200 HK)": "#e0a13a"},
