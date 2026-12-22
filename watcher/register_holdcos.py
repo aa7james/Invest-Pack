@@ -108,7 +108,22 @@ def main():
         nav_id[name] = made["id"]
         log.info("Registered manual NAV instrument '%s' (id %s).", name, made["id"])
 
-    # ---- 2. charts ------------------------------------------------------
+    # ---- 2. retire old panels FIRST ------------------------------------
+    # Delete the stale json_line tracker and the old pasted-image panels before
+    # building the new charts. The new nav_discount chart shares the json_line's
+    # title, so it must be gone before we index existing charts by title.
+    for c in ((sb.table("charts").select("id").eq("category", CATEGORY)
+               .eq("chart_type", "json_line").execute()).data or []):
+        sb.table("chart_series").delete().eq("chart_id", c["id"]).execute()
+        sb.table("charts").delete().eq("id", c["id"]).execute()
+        log.info("Removed stale json_line tracker (id %s) — replaced by the live price/NAV chart.", c["id"])
+    for c in ((sb.table("charts").select("id, title").eq("category", CATEGORY)
+               .in_("title", list(RETIRE_IMAGE_TITLES)).eq("chart_type", "image").execute()).data or []):
+        sb.table("chart_series").delete().eq("chart_id", c["id"]).execute()
+        sb.table("charts").delete().eq("id", c["id"]).execute()
+        log.info("Removed old image panel '%s' (id %s) — replaced by the live chart.", c["title"], c["id"])
+
+    # ---- 3. charts ------------------------------------------------------
     existing_charts = {c["title"]: c["id"] for c in
                        (sb.table("charts").select("id, title").eq("category", CATEGORY).execute()).data or []}
 
@@ -152,21 +167,6 @@ def main():
                {"Naspers (NPN)": "#4f8cff", "Prosus (PRX)": "#35c78a"},
                [(iid("Naspers (NPN)"), "price"), (nav_id["Naspers NAV"], "nav"),
                 (iid("Prosus (PRX)"), "price"), (nav_id["Prosus NAV"], "nav")])
-
-    # ---- 3. retire the old pasted-image panels + stale json_line tracker -
-    for c in ((sb.table("charts").select("id").eq("category", CATEGORY)
-               .eq("chart_type", "json_line").execute()).data or []):
-        sb.table("chart_series").delete().eq("chart_id", c["id"]).execute()
-        sb.table("charts").delete().eq("id", c["id"]).execute()
-        log.info("Removed stale json_line tracker (id %s) — replaced by the live price/NAV chart.", c["id"])
-
-    # ---- 3b. retire the old pasted-image panels -------------------------
-    old = (sb.table("charts").select("id, title").eq("category", CATEGORY)
-           .in_("title", list(RETIRE_IMAGE_TITLES)).eq("chart_type", "image").execute()).data or []
-    for c in old:
-        sb.table("chart_series").delete().eq("chart_id", c["id"]).execute()
-        sb.table("charts").delete().eq("id", c["id"]).execute()
-        log.info("Removed old image panel '%s' (id %s) — replaced by the live chart.", c["title"], c["id"])
 
     log.info("Done. Run the backfill next, then hard-reload the dashboard.")
 
