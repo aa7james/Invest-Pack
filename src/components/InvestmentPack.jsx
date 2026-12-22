@@ -10,6 +10,7 @@ import TablePanel from './TablePanel'
 import UniverseTable from './UniverseTable'
 import BubblePanel from './BubblePanel'
 import CategoryBarPanel from './CategoryBarPanel'
+import JsonLinePanel from './JsonLinePanel'
 import CategoryTableEditor from './CategoryTableEditor'
 import Lazy from './Lazy'
 import { updateChart } from '../lib/charts'
@@ -22,7 +23,7 @@ const CAT_ORDER = ['SA Banks', 'Bank Indices', 'SA Equities', 'Universe Check', 
 
 // Chart types whose x-axis is month-of-year or week-of-season rather than a real
 // date, so a "from/to date" window doesn't apply — those get Y-axis limits only.
-const NON_DATE_X = new Set(['seasonal', 'crop_progress', 'iqf_ratio', 'iqf_ratio_lag', 'cat_bar'])
+const NON_DATE_X = new Set(['seasonal', 'crop_progress', 'iqf_ratio', 'iqf_ratio_lag', 'cat_bar', 'json_line'])
 
 // Every graph can be adjusted except pasted-image panels (which have no axes).
 const AXIS_CAPABLE = (t) => t !== 'image'
@@ -209,6 +210,8 @@ function PackItem({ chart, instrumentsById, anchorISO, onChanged, eager, drag, e
         <TablePanel chart={chart} />
       ) : chart.chart_type === 'bubble' ? (
         <BubblePanel chart={chart} height={axis.height || 460} />
+      ) : chart.chart_type === 'json_line' ? (
+        <JsonLinePanel chart={chart} height={axis.height || 420} />
       ) : chart.chart_type === 'cat_bar' ? (
         <>
           {AXIS_CAPABLE(chart.chart_type) && (
