@@ -754,7 +754,7 @@ export async function buildNavDiscount(pairs, anchorISO, range) {
   const dateSet = new Set()
   const perLabel = {}
   for (const p of pairs) {
-    const price = downsample(obs.get(p.priceId) || [])
+    const price = downsample((obs.get(p.priceId) || []).slice().sort((x, y) => (x.date < y.date ? -1 : 1)))
     const nav = (obs.get(p.navId) || []).slice().sort((x, y) => (x.date < y.date ? -1 : 1))
     const m = new Map()
     let ni = 0
