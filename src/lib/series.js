@@ -739,6 +739,46 @@ export async function buildRatioSeries(a, b, anchorISO, range, label, scale = 1)
   return { data: pts, keys: [label] }
 }
 
+// Discount-to-NAV tracker: one line per (price, NAV) pair = (1 − price/NAV) × 100.
+// The price is a live Bloomberg series (daily); the NAV is a manual series the
+// user updates now and then. The NAV is carried forward from its first entry so a
+// value entered occasionally applies to every trading day until the next update
+// (and the latest NAV holds through today) — the price moves the discount daily.
+// pairs: [{ priceId, navId, label }]. Price and NAV must share units.
+export async function buildNavDiscount(pairs, anchorISO, range) {
+  const from = rangeStart(anchorISO, range)
+  const ids = []
+  for (const p of pairs) ids.push(p.priceId, p.navId)
+  const obs = await fetchObservations(ids, from)
+
+  const dateSet = new Set()
+  const perLabel = {}
+  for (const p of pairs) {
+    const price = downsample(obs.get(p.priceId) || [])
+    const nav = (obs.get(p.navId) || []).slice().sort((x, y) => (x.date < y.date ? -1 : 1))
+    const m = new Map()
+    let ni = 0
+    let navNow = null
+    for (const pt of price) {
+      while (ni < nav.length && nav[ni].date <= pt.date) { navNow = nav[ni].value; ni += 1 }
+      if (navNow && navNow !== 0 && pt.value != null) {
+        m.set(pt.date, (1 - pt.value / navNow) * 100)
+        dateSet.add(pt.date)
+      }
+    }
+    perLabel[p.label] = m
+  }
+
+  const dates = Array.from(dateSet).sort()
+  const keys = pairs.map((p) => p.label)
+  const data = dates.map((date) => {
+    const row = { date }
+    for (const p of pairs) row[p.label] = perLabel[p.label].get(date) ?? null
+    return row
+  })
+  return { data, keys }
+}
+
 // JSE PE / S&P PE ratio, with an "Equal = 1" reference and the period average.
 export async function buildPeRatio(a, b) {
   const obs = await fetchObservations([a.instrumentId, b.instrumentId], null)

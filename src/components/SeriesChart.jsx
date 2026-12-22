@@ -5,7 +5,7 @@ import {
 } from 'recharts'
 import {
   buildValueSeries, buildSpreadSeries, buildIndexedSeries, buildNitrogenSpread,
-  buildRatioSeries, buildCorrelation, buildSpongePremium, buildCornCompare, buildSeasonal,
+  buildRatioSeries, buildNavDiscount, buildCorrelation, buildSpongePremium, buildCornCompare, buildSeasonal,
   buildCropProgress, buildIqfRatio, buildProxyFeed, buildRolling12,
   buildOemShare, buildHireRolling, buildDailyAvg, buildPerVisitor, buildMacauYtd,
   buildVisitorsStack, buildFeedSellingYoY, buildCorpJunk, buildIndexCommon,
@@ -239,6 +239,21 @@ export default function SeriesChart({ def, range, anchorISO, instrumentsById, he
             ...res,
             data: res.data.map((d) => (d[k] == null ? d : { ...d, [k]: (d[k] - 1) * 100 })),
           }
+        } else if (def.chart_type === 'nav_discount') {
+          // One discount line per (price, NAV) pair: (1 − price/NAV) × 100.
+          // Price = live Bloomberg series (role 'price'); NAV = manual series the
+          // user maintains (role 'nav'). Paired in listed order.
+          const prices = def.series.filter((s) => s.role === 'price')
+          const navs = def.series.filter((s) => s.role === 'nav')
+          const pairs = prices.map((p, i) => {
+            const inst = instrumentsById.get(p.instrument_id)
+            return {
+              priceId: p.instrument_id,
+              navId: navs[i]?.instrument_id,
+              label: inst?.name || `Discount ${i + 1}`,
+            }
+          }).filter((p) => p.navId)
+          res = await buildNavDiscount(pairs, anchorISO, range)
         } else if (def.chart_type === 'spread') {
           const a = def.series.find((s) => s.role === 'spread_a')
           const b = def.series.find((s) => s.role === 'spread_b')
