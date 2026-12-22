@@ -40,7 +40,15 @@ INSTR = {
     "Melco Int'l (200 HK)":  ("200 HK Equity",  "#e0a13a"),
     "Heineken Holding (HEIO)": ("HEIO NA Equity", "#4f8cff"),
     "Heineken NV (HEIA)":      ("HEIA NA Equity", "#35c78a"),
+    # NPN / PRX share price (ZAR cents, JSE) — drives the discount tracker.
+    "Naspers (NPN)": ("NPN SJ Equity", "#4f8cff"),
+    "Prosus (PRX)":  ("PRX SJ Equity", "#35c78a"),
 }
+
+# Hand-entered NAV-per-share series (no Bloomberg ticker -> editable in the
+# dashboard). The discount tracker is (1 - price / NAV) x 100, so the NAV must be
+# entered in the SAME units the price shows (JSE cents).
+NAV_INSTR = {"Naspers NAV": "#4f8cff", "Prosus NAV": "#35c78a"}
 
 # Old pasted-image panels these live charts replace (deleted on run).
 RETIRE_IMAGE_TITLES = {"Melco", "Heineken Discount Tracker"}
@@ -84,6 +92,22 @@ def main():
     def iid(name):
         return tid[INSTR[name][0]]
 
+    # ---- 1b. manual NAV instruments (hand-entered, no ticker) ------------
+    nav_have = {r["name"]: r["id"] for r in
+                (sb.table("instruments").select("id, name").in_("name", list(NAV_INSTR)).execute()).data or []}
+    nav_id = {}
+    for name in NAV_INSTR:
+        if name in nav_have:
+            nav_id[name] = nav_have[name]
+            continue
+        made = (sb.table("instruments").insert({
+            "category": CATEGORY, "bloomberg_ticker": None, "bloomberg_field": "MANUAL",
+            "currency": None, "is_active": False, "source": "manual",
+            "name": name, "display_label": name, "unit": "ZAc",
+        }).execute()).data[0]
+        nav_id[name] = made["id"]
+        log.info("Registered manual NAV instrument '%s' (id %s).", name, made["id"])
+
     # ---- 2. charts ------------------------------------------------------
     existing_titles = {c["title"] for c in
                        (sb.table("charts").select("title").eq("category", CATEGORY).execute()).data or []}
@@ -113,7 +137,21 @@ def main():
                {"Discount %": "#4f8cff"},
                [(iid("Heineken Holding (HEIO)"), "spread_a"), (iid("Heineken NV (HEIA)"), "spread_b")])
 
-    # ---- 3. retire the old pasted-image panels --------------------------
+    # Naspers / Prosus discount-to-NAV: live JSE price (Bloomberg) ÷ the NAV you
+    # hand-enter. One line each; price paired with NAV in listed order.
+    make_chart(21, "Naspers / Prosus Discount to NAV", "nav_discount", "ALL",
+               {"Naspers (NPN)": "#4f8cff", "Prosus (PRX)": "#35c78a"},
+               [(iid("Naspers (NPN)"), "price"), (nav_id["Naspers NAV"], "nav"),
+                (iid("Prosus (PRX)"), "price"), (nav_id["Prosus NAV"], "nav")])
+
+    # ---- 3. retire the old pasted-image panels + stale json_line tracker -
+    for c in ((sb.table("charts").select("id").eq("category", CATEGORY)
+               .eq("chart_type", "json_line").execute()).data or []):
+        sb.table("chart_series").delete().eq("chart_id", c["id"]).execute()
+        sb.table("charts").delete().eq("id", c["id"]).execute()
+        log.info("Removed stale json_line tracker (id %s) — replaced by the live price/NAV chart.", c["id"])
+
+    # ---- 3b. retire the old pasted-image panels -------------------------
     old = (sb.table("charts").select("id, title").eq("category", CATEGORY)
            .in_("title", list(RETIRE_IMAGE_TITLES)).eq("chart_type", "image").execute()).data or []
     for c in old:

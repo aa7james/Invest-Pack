@@ -110,9 +110,15 @@ if not "!RC!"=="0" (
   echo ------------------------------------------------------------
 ) else (
   echo ------------------------------------------------------------
-  echo  Done. Go to the dashboard, Equities tab, and hard-reload the browser (Ctrl+Shift+R). The Melco price + ratio and Heineken Discount
-  echo  charts are now under Hold Cos and update daily
-  echo  on their own - no need to re-run this file.
+  echo  Done. Go to the dashboard, Equities tab, and hard-reload the browser (Ctrl+Shift+R).
+  echo  Melco price + ratio and Heineken Discount are now under Hold Cos and update daily.
+  echo.
+  echo  ONE-TIME SETUP for the Naspers / Prosus Discount to NAV chart:
+  echo  its price lines are now live from Bloomberg, but it stays blank until you
+  echo  type in the NAV. Open that chart, click "Edit data", and enter the NAV per
+  echo  share for Naspers and Prosus in the SAME units as the price (JSE cents).
+  echo  After that the discount updates on its own as the price moves; just update
+  echo  the NAV whenever it changes.
   echo ------------------------------------------------------------
 )
 pause
