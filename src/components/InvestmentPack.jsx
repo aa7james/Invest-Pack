@@ -18,6 +18,7 @@ import { getAxis, saveAxis } from '../lib/axisPrefs'
 
 // Preferred section order; anything else falls to the end alphabetically.
 const CAT_ORDER = ['SA Banks', 'Bank Indices', 'SA Equities', 'Universe Check', 'Hold Cos',
+  'SA Market',
   'Chemicals', 'Energy', 'Metals', 'Soft Commodities', 'Chicken', 'Gaming', 'Manheim',
   'World Indicators', 'SA Indicators', 'SA Health Monitor']
 
